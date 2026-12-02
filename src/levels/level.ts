@@ -20,6 +20,17 @@ export interface LevelHost {
   /** 随机数（可注入，便于测试） */
   random(): number;
   vibrate(): void;
+  /**
+   * 题目栏在设计坐标中的位置（通常在舞台上方，y 为负）。
+   * 只有 LevelDef.titleInteractive 的关卡需要：由关卡自己绘制题目并处理题目区域的指针事件。
+   */
+  readonly title?: {
+    rect: Rect;
+    /** 题目字号（设计单位） */
+    size: number;
+    lineHeight: number;
+    lines: readonly string[];
+  };
   /** 当前时间（毫秒，单调递增）。用于手势测速；不提供时用关卡自己累计的帧时间 */
   now?(): number;
 }
@@ -53,8 +64,11 @@ export abstract class Level {
   /** 每帧逻辑（可选） */
   update(_dtMs: number): void {}
 
-  /** 在设计坐标（400x400）里绘制；画布已经平移缩放好 */
+  /** 在设计坐标（400x400）里绘制；画布已经平移缩放好（裁剪在舞台内） */
   abstract draw(g: G): void;
+
+  /** 不裁剪的浮层（设计坐标），只对 titleInteractive 的关卡调用：画题目栏、被拖出舞台的东西 */
+  drawOverlay(_g: G): void {}
 
   pointerDown(_p: Vec2): void {}
   pointerMove(_p: Vec2): void {}
@@ -106,5 +120,10 @@ export interface LevelDef {
    * 保证矮屏上按钮也不会盖住画面里的可交互物体。
    */
   designHeight?: number;
+  /**
+   * 题目栏可交互：框架不再绘制题目，改由关卡在 drawOverlay 里按 host.title 自己画，
+   * 题目区域的指针事件也交给关卡（坐标同样是设计坐标）。默认关闭，普通关卡不受影响。
+   */
+  titleInteractive?: boolean;
   create(host: LevelHost): Level;
 }

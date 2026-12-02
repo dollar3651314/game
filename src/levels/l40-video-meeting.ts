@@ -191,9 +191,9 @@ class VideoMeetingLevel extends Level {
     else this.drawPlant(g, P.x + 266, VIEW_TOP + 120 + shift, 1);
     this.drawMe(g, P.x + 150, VIEW_TOP + 150 + shift, 0.75, this.joined);
     if (this.joined && this.typed.n > 0) {
-      roundRectPath(g, P.x + 12, VIEW_TOP + 8, 120, 26, 8);
+      roundRectPath(g, P.x + 12, VIEW_TOP + 8, 150, 26, 8);
       paint(g, C.white, C.ink, 2);
-      text(g, TYPED.slice(0, Math.ceil(this.typed.n * TYPED.length)), P.x + 72, VIEW_TOP + 22, { size: 13 });
+      text(g, CAT_TYPED.slice(0, Math.ceil(this.typed.n * CAT_TYPED.length)), P.x + 87, VIEW_TOP + 22, { size: 13 });
     }
     g.restore();
     roundRectPath(g, JOIN.x, JOIN.y, JOIN.w, JOIN.h, 12);
@@ -295,7 +295,8 @@ class VideoMeetingLevel extends Level {
   }
 }
 
-const TYPED = 'asdfjkl;喵';
+/** 猫踩键盘打出的字（中文拟声，不用英文） */
+export const CAT_TYPED = '（猫踩键盘）喵喵喵～';
 
 export const level40: LevelDef = {
   id: 'video-meeting',
