@@ -20,6 +20,8 @@ export interface LevelHost {
   /** 随机数（可注入，便于测试） */
   random(): number;
   vibrate(): void;
+  /** 当前时间（毫秒，单调递增）。用于手势测速；不提供时用关卡自己累计的帧时间 */
+  now?(): number;
 }
 
 /**
@@ -32,6 +34,8 @@ export abstract class Level {
   protected readonly tweens = new Tweens();
   /** 已过关/已失败后不再响应输入 */
   finished = false;
+  /** 关卡内累计的帧时间（毫秒） */
+  protected clock = 0;
 
   constructor(protected readonly host: LevelHost) {}
 
@@ -40,6 +44,7 @@ export abstract class Level {
 
   /** 框架调用：推进计时器与补间后调用 update */
   tick(dtMs: number): void {
+    this.clock += dtMs;
     this.timers.update(dtMs);
     this.tweens.update(dtMs);
     this.update(dtMs);
@@ -65,6 +70,11 @@ export abstract class Level {
   /** 测试用：关卡内部状态 */
   debugState(): Record<string, unknown> {
     return {};
+  }
+
+  /** 指针事件的时间戳（手势测速用） */
+  protected now(): number {
+    return this.host.now ? this.host.now() : this.clock;
   }
 
   protected win(msg: string): void {

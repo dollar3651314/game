@@ -117,6 +117,7 @@ export class PlayScene implements Scene {
       },
       random: Math.random,
       vibrate: () => this.game.platform.vibrateShort(),
+      now: () => this.game.platform.now(),
     };
   }
 
@@ -191,9 +192,17 @@ export class PlayScene implements Scene {
     const dotsL = c.x + pillW + 10;
     const dotsR = this.restart.rect.x - 10;
     const dw = (dotsR - dotsL - (n - 1) * 4) / n;
-    for (let i = 0; i < n; i++) {
-      roundRectPath(g, dotsL + i * (dw + 4), c.y + 18, dw, 8, 4);
-      paint(g, i <= this.index ? C.ink : 'rgba(27,26,23,0.18)', null);
+    if (dw >= 6) {
+      for (let i = 0; i < n; i++) {
+        roundRectPath(g, dotsL + i * (dw + 4), c.y + 18, dw, 8, 4);
+        paint(g, i <= this.index ? C.ink : 'rgba(27,26,23,0.18)', null);
+      }
+    } else if (dotsR - dotsL > 16) {
+      // 关卡多、屏幕窄时放不下一关一个点，改成连续进度条
+      roundRectPath(g, dotsL, c.y + 18, dotsR - dotsL, 8, 4);
+      paint(g, 'rgba(27,26,23,0.18)', null);
+      roundRectPath(g, dotsL, c.y + 18, Math.max(8, ((dotsR - dotsL) * (this.index + 1)) / n), 8, 4);
+      paint(g, C.ink, null);
     }
     // 题目
     const qTop = c.y + 44 + 14;

@@ -62,7 +62,7 @@ function drawItem(g: G, key: Item, cx: number, cy: number, size: number): void {
   g.restore();
 }
 
-/** 第 7 关：哪个最重？——生活题 */
+/** 第 14 关：哪个最重？——生活题 */
 class HeaviestLevel extends Level {
   private opts = new ButtonGroup();
   private beam = { tilt: 0 };
@@ -166,7 +166,7 @@ class HeaviestLevel extends Level {
   }
 }
 
-export const level07: LevelDef = {
+export const level14: LevelDef = {
   id: 'heaviest',
   question: '下面哪个最重？',
   designHeight: 540,

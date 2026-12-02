@@ -63,6 +63,8 @@ src/
     ui.ts                按钮、按钮组、Toast
     tween.ts timers.ts   补间、摇头动画、由主循环驱动的计时器
     drag.ts              拖动辅助
+    gesture.ts           手势小工具：快划测速、沿路径滑动、划线切割、绕中心旋转
+    mask.ts              擦除遮罩（擦雾气、刮开，支持雾气回来）
   game/
     game.ts              主循环、场景切换、输入分发
     scenes/              start（开始页 + 健康游戏忠告）/ levelSelect（选关）/ play（游戏页）
@@ -71,17 +73,18 @@ src/
   levels/
     level.ts             关卡基类 Level、LevelDef、LevelHost
     kit.ts               关卡共用小工具（背景、底部选项按钮、绵羊）
-    l01-*.ts … l08-*.ts  8 个关卡
-    index.ts             关卡顺序表
+    sprites.ts           公共美术 kit：打工人/老板/猫/狗/大象/长颈鹿/冰箱/手机/大按钮
+    l01-*.ts … l20-*.ts  20 个关卡（文件编号 = 当前关卡位置）
+    index.ts             关卡顺序表（按 docs/关卡清单.md）
 platform/douyin/         game.json、project.config.json 模板
-tests/unit/              Vitest 单元测试（框架逻辑 + 每关无头通关）
-tests/e2e/               Playwright：web 版真实点击/拖动通关
+tests/unit/              Vitest 单元测试（框架逻辑、手势/遮罩 + 每关无头通关）
+tests/e2e/               Playwright：web 版真实点击/拖动通关（390x844、320x568、768x1024 各一遍）
 tools/                   build.mjs（esbuild）、serve.mjs、lint.mjs
 ```
 
 ## 怎么加一关
 
-1. 新建 `src/levels/l09-xxx.ts`：
+1. 新建 `src/levels/l21-xxx.ts`：
 
 ```ts
 import { C, circlePath, paint, type G } from '../core/draw';
@@ -104,7 +107,7 @@ class MyLevel extends Level {
   }
 }
 
-export const level09: LevelDef = {
+export const level21: LevelDef = {
   id: 'my-level',               // 存档用，定了别改
   question: '题目尽量短',
   hint: '看完广告后显示的提示',
@@ -112,11 +115,12 @@ export const level09: LevelDef = {
 };
 ```
 
-2. 在 `src/levels/index.ts` 的 `LEVELS` 里加上 `level09`
-3. 在 `tests/unit/levels.test.ts` 和 `tests/e2e/play.spec.ts` 里补上这一关的通关步骤
+2. 在 `src/levels/index.ts` 的 `LEVELS` 里加上 `level21`
+3. 在 `tests/unit/levels-batch2.test.ts`（或新建的单测文件）和 `tests/e2e/play.spec.ts` 里补上这一关的通关步骤
 4. `npm run dev` 试玩，`npm test` 全绿再提交
 
-关卡可用的能力：`this.toast()`、`this.win()`、`this.fail()`（提示后自动重开）、`this.timers.after()`、`this.tweens.to()`、`Drag`、`Button/ButtonGroup`、`this.host.random()`。
+关卡可用的能力：`this.toast()`、`this.win()`、`this.fail()`（提示后自动重开）、`this.timers.after()`、`this.tweens.to()`、`Drag`、`Button/ButtonGroup`、`this.host.random()`；
+手势用 `core/gesture.ts`（`SwipeTracker` 测速时传 `this.now()`）、擦除用 `core/mask.ts`，角色道具优先复用 `levels/sprites.ts`。
 底部要放选项按钮的关卡把 `designHeight` 设大一些（如 540），保证矮屏上按钮不挡画面。
 
 **内容规范**：抖音平台不鼓励「低质文字类」玩法。每关必须有画面和动手交互（点、拖、按住、等待……），文字只用于题目和简短反馈。

@@ -6,7 +6,8 @@ import { drawCheck, drawLock, drawTitle } from '../art';
 import type { Game } from '../game';
 import { column, type Scene } from '../scene';
 
-const COLS = 4;
+/** 关卡多于 16 时改 5 列，保证 20 关在矮屏上也放得下 */
+const colsFor = (n: number): number => (n > 16 ? 5 : 4);
 
 /** 选关页：已解锁可进，已通关打勾 */
 export class LevelSelectScene implements Scene {
@@ -23,10 +24,11 @@ export class LevelSelectScene implements Scene {
     const c = this.col;
     this.back.rect = rect(c.x, c.y, 76, 44);
     const gap = 12;
-    const size = (c.w - gap * (COLS - 1)) / COLS;
+    const cols = colsFor(this.game.levels.length);
+    const size = (c.w - gap * (cols - 1)) / cols;
     const top = c.y + 130;
     this.cells = this.game.levels.map((_, i) =>
-      rect(c.x + (i % COLS) * (size + gap), top + Math.floor(i / COLS) * (size + gap), size, size),
+      rect(c.x + (i % cols) * (size + gap), top + Math.floor(i / cols) * (size + gap), size, size),
     );
   }
 

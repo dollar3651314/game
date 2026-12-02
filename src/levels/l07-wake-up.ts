@@ -8,7 +8,7 @@ const LINES = ['zzz……', '翻了个身', '嘴里嘟囔：再睡五分钟', '�
 const HOME = { x: 110, y: 60 };
 const DROP = rect(110, 180, 180, 90);
 
-/** 第 8 关：叫醒摸鱼的同事——拖「老板来了」贴纸到他身上 */
+/** 第 7 关：叫醒摸鱼的同事——拖「老板来了」贴纸到他身上 */
 class WakeUpLevel extends Level {
   private sticker = { x: HOME.x, y: HOME.y };
   private awake = false;
@@ -110,7 +110,7 @@ class WakeUpLevel extends Level {
   }
 }
 
-export const level08: LevelDef = {
+export const level07: LevelDef = {
   id: 'wake-up',
   question: '叫醒摸鱼的同事',
   hint: '普通的叫法没用，拖动「老板来了」贴纸到他身上',

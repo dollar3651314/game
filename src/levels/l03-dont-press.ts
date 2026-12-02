@@ -1,8 +1,9 @@
-import { C, circlePath, paint, text, type G } from '../core/draw';
+import { C, type G } from '../core/draw';
 import { pointInCircle, type Vec2 } from '../core/geom';
 import { Shake } from '../core/tween';
 import { Level, type LevelDef } from './level';
 import { fillBounds } from './kit';
+import { drawBigButton } from './sprites';
 
 const LINES = ['都说了别点！', '你怎么又点？', '手这么欠吗', '冷静，深呼吸'];
 export const PATIENCE_MS = 5000;
@@ -41,11 +42,7 @@ class DontPressLevel extends Level {
     const r = 116 * (1 + Math.sin(this.t / 300) * 0.02);
     const dx = this.shake.offset();
     const sink = this.pressed ? 6 : 0;
-    circlePath(g, x + dx, y + 10, r);
-    paint(g, C.ink, null);
-    circlePath(g, x + dx, y + sink, r);
-    paint(g, C.pink, C.ink, 5);
-    text(g, '别点我', x + dx, y + sink, { size: 40, color: C.white, outline: { color: C.ink, width: 6 } });
+    drawBigButton(g, x, y, r, '别点我', sink, dx);
   }
 
   override pointerDown(p: Vec2): void {
