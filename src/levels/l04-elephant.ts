@@ -1,39 +1,15 @@
-import { C, circlePath, ellipsePath, paint, roundRectPath, text, type G } from '../core/draw';
+import { paint, type G } from '../core/draw';
 import { clamp, pointInRect, rect, type Vec2 } from '../core/geom';
 import { Drag } from '../core/drag';
 import { Level, type LevelDef } from './level';
 import { fillBounds } from './kit';
+import { drawElephant, drawFridgeBody, drawFridgeDoor } from './sprites';
 
 const START = { x: 110, y: 270 };
 const INSIDE = { x: 300, y: 270 };
 const FRIDGE = rect(240, 110, 120, 220);
-const HINGE_X = 370;
-
-function drawElephant(g: G, x: number, y: number, s: number): void {
-  const grey = '#a9b3c1';
-  g.save();
-  g.translate(x, y);
-  g.scale(s, s);
-  ellipsePath(g, 0, 0, 52, 40);
-  paint(g, grey);
-  circlePath(g, -50, -14, 30);
-  paint(g, grey);
-  g.beginPath();
-  g.moveTo(-72, -4);
-  g.quadraticCurveTo(-92, 30, -70, 46);
-  paint(g, null, C.ink, 12);
-  paint(g, null, grey, 6);
-  circlePath(g, -56, -22, 4);
-  paint(g, C.ink, null);
-  ellipsePath(g, -30, -16, 16, 22);
-  paint(g, '#c4ccd6', C.ink, 3);
-  for (const lx of [-36, 18]) {
-    g.beginPath();
-    g.rect(lx, 30, 16, 26);
-    paint(g, grey);
-  }
-  g.restore();
-}
+/** 冰箱外框（绘制用，铰链在右侧） */
+const BOX = rect(230, 90, 140, 250);
 
 /** 第 4 关：把大象装进冰箱——开门、拖进去、关门 */
 class ElephantLevel extends Level {
@@ -76,29 +52,10 @@ class ElephantLevel extends Level {
     g.beginPath();
     g.rect(b.x - 10, 330, b.w + 20, b.y + b.h - 330 + 10);
     paint(g, '#d8c7a0');
-    // 冰箱
-    roundRectPath(g, 230, 90, 140, 250, 14);
-    paint(g, C.white, C.ink, 5);
-    roundRectPath(g, 244, 104, 112, 222, 8);
-    paint(g, '#cde8ff', C.ink, 3);
-    g.beginPath();
-    g.moveTo(244, 190);
-    g.lineTo(356, 190);
-    paint(g, null, C.ink, 3);
+    drawFridgeBody(g, BOX);
     const inside = this.step >= 2;
     if (inside) drawElephant(g, this.ele.x, this.ele.y, this.ele.s);
-    // 门：绕右侧铰链水平缩放，打开时 scaleX → -0.12
-    const sx = 1 - this.door.open * 1.12;
-    g.save();
-    g.translate(HINGE_X, 0);
-    g.scale(sx, 1);
-    g.translate(-HINGE_X, 0);
-    roundRectPath(g, 230, 90, 140, 250, 14);
-    paint(g, '#f7fbff', C.ink, 5);
-    roundRectPath(g, 246, 150, 10, 70, 5);
-    paint(g, C.ink, null);
-    if (this.step === 0) text(g, '点我开门', 300, 296, { size: 18, weight: 'normal' });
-    g.restore();
+    drawFridgeDoor(g, BOX, this.door.open, this.step === 0 ? '点我开门' : '');
     if (!inside) drawElephant(g, this.ele.x, this.ele.y, this.ele.s);
   }
 

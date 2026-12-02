@@ -1,0 +1,222 @@
+import { describe, expect, it } from 'vitest';
+import {
+  LineCut,
+  PathFollow,
+  polylineLength,
+  projectOnPolyline,
+  RotateTracker,
+  segmentsIntersect,
+  SwipeTracker,
+  wrapAngle,
+} from '../../src/core/gesture';
+import { EraseMask, drawMask } from '../../src/core/mask';
+
+describe('SwipeTracker 快划测速', () => {
+  it('快速向下划速度大，慢慢拖速度小', () => {
+    const fast = new SwipeTracker();
+    fast.down({ x: 0, y: 0 }, 0);
+    fast.move({ x: 0, y: 60 }, 10);
+    fast.up({ x: 0, y: 120 }, 20);
+    expect(fast.vy).toBeCloseTo(6, 5);
+    expect(fast.speed).toBeGreaterThan(5);
+    expect(fast.dy).toBe(120);
+    expect(fast.travel).toBe(120);
+    expect(fast.active).toBe(false);
+
+    const slow = new SwipeTracker();
+    slow.down({ x: 0, y: 0 }, 0);
+    for (let i = 1; i <= 10; i++) slow.move({ x: 0, y: i * 10 }, i * 50);
+    expect(slow.vy).toBeCloseTo(0.2, 5);
+  });
+
+  it('只用最近窗口内的采样：先慢后快按快算', () => {
+    const t = new SwipeTracker(90);
+    t.down({ x: 0, y: 0 }, 0);
+    t.move({ x: 0, y: 5 }, 500);
+    t.move({ x: 0, y: 105 }, 520);
+    expect(t.vy).toBeCloseTo(5, 5);
+  });
+
+  it('同一毫秒内的事件不会除零', () => {
+    const t = new SwipeTracker();
+    t.down({ x: 0, y: 0 }, 100);
+    t.move({ x: 30, y: 40 }, 100);
+    expect(Number.isFinite(t.speed)).toBe(true);
+    expect(t.speed).toBe(50);
+  });
+
+  it('环形缓冲区写满后仍正确', () => {
+    const t = new SwipeTracker(1000);
+    t.down({ x: 0, y: 0 }, 0);
+    for (let i = 1; i <= 30; i++) t.move({ x: i * 2, y: 0 }, i * 10);
+    expect(t.vx).toBeCloseTo(0.2, 5);
+    expect(t.dx).toBe(60);
+  });
+
+  it('未按下时 move 无效', () => {
+    const t = new SwipeTracker();
+    t.move({ x: 10, y: 10 }, 10);
+    expect(t.travel).toBe(0);
+  });
+});
+
+describe('线段相交 / 划线切割', () => {
+  it('交叉、不相交、端点接触、共线', () => {
+    const v = (x: number, y: number) => ({ x, y });
+    expect(segmentsIntersect(v(0, 0), v(10, 10), v(0, 10), v(10, 0))).toBe(true);
+    expect(segmentsIntersect(v(0, 0), v(10, 0), v(0, 5), v(10, 5))).toBe(false);
+    expect(segmentsIntersect(v(0, 0), v(10, 0), v(10, 0), v(10, 10))).toBe(true);
+    expect(segmentsIntersect(v(0, 0), v(10, 0), v(5, 0), v(20, 0))).toBe(true);
+    expect(segmentsIntersect(v(0, 0), v(4, 0), v(5, 0), v(20, 0))).toBe(false);
+  });
+
+  it('LineCut：轨迹穿过目标线段才算', () => {
+    const cut = new LineCut({ x: 100, y: 0 }, { x: 100, y: 50 });
+    cut.down({ x: 50, y: 25 });
+    expect(cut.move({ x: 90, y: 25 })).toBe(false);
+    expect(cut.move({ x: 120, y: 30 })).toBe(true);
+    expect(cut.crossed).toBe(true);
+    cut.up();
+    cut.down({ x: 50, y: 80 });
+    expect(cut.move({ x: 150, y: 80 })).toBe(false);
+    expect(cut.crossed).toBe(false);
+  });
+});
+
+describe('PathFollow 沿路径滑动', () => {
+  const pts = [
+    { x: 300, y: 100 },
+    { x: 100, y: 100 },
+  ];
+
+  it('投影与长度', () => {
+    expect(polylineLength(pts)).toBe(200);
+    const out = { s: 0, dist: 0 };
+    projectOnPolyline({ x: 250, y: 120 }, pts, out);
+    expect(out.s).toBe(50);
+    expect(out.dist).toBe(20);
+    const l = [
+      { x: 0, y: 0 },
+      { x: 10, y: 0 },
+      { x: 10, y: 10 },
+    ];
+    projectOnPolyline({ x: 12, y: 8 }, l, out);
+    expect(out.s).toBe(18);
+  });
+
+  it('从起点顺着划到终点：进度 1', () => {
+    const f = new PathFollow(pts, 30, 60);
+    expect(f.down({ x: 300, y: 105 })).toBe(true);
+    for (let x = 290; x >= 100; x -= 10) f.move({ x, y: 100 + ((x / 10) % 2) * 10 });
+    expect(f.done).toBe(true);
+  });
+
+  it('从中间/终点开始不算，反方向不算', () => {
+    const f = new PathFollow(pts, 30, 60);
+    expect(f.down({ x: 150, y: 100 })).toBe(false);
+    f.move({ x: 100, y: 100 });
+    expect(f.progress).toBe(0);
+    f.up();
+    f.down({ x: 300, y: 100 });
+    f.move({ x: 320, y: 100 });
+    expect(f.progress).toBe(0);
+  });
+
+  it('离开路径就断开，进度保留，可以接着划', () => {
+    const f = new PathFollow(pts, 30, 60);
+    f.down({ x: 300, y: 100 });
+    f.move({ x: 220, y: 100 });
+    expect(f.progress).toBeCloseTo(0.4);
+    f.move({ x: 200, y: 200 });
+    expect(f.following).toBe(false);
+    f.move({ x: 150, y: 100 });
+    expect(f.progress).toBeCloseTo(0.4);
+    f.up();
+    expect(f.down({ x: 225, y: 100 })).toBe(true);
+    f.move({ x: 100, y: 100 });
+    expect(f.done).toBe(true);
+  });
+
+  it('浏览器合并的大步移动只要贴着路径就算', () => {
+    const f = new PathFollow(pts, 30, 60);
+    f.down({ x: 300, y: 100 });
+    f.move({ x: 100, y: 100 });
+    expect(f.done).toBe(true);
+  });
+});
+
+describe('RotateTracker 绕中心旋转', () => {
+  it('累计角度，跨过 ±π 不跳变', () => {
+    const r = new RotateTracker(0, 0);
+    r.down({ x: 100, y: 0 });
+    for (let i = 1; i <= 36; i++) {
+      const a = (i / 36) * Math.PI * 2;
+      r.move({ x: Math.cos(a) * 100, y: Math.sin(a) * 100 });
+    }
+    expect(r.total).toBeCloseTo(Math.PI * 2, 5);
+  });
+
+  it('逆时针为负，离中心太近的点忽略', () => {
+    const r = new RotateTracker(0, 0, 20);
+    r.down({ x: 100, y: 0 });
+    expect(r.move({ x: 1, y: 1 })).toBe(0);
+    r.move({ x: 0, y: -100 });
+    expect(r.total).toBeCloseTo(-Math.PI / 2, 5);
+  });
+
+  it('wrapAngle', () => {
+    expect(wrapAngle(Math.PI * 1.5)).toBeCloseTo(-Math.PI / 2);
+    expect(wrapAngle(-Math.PI * 1.5)).toBeCloseTo(Math.PI / 2);
+    expect(wrapAngle(Math.PI)).toBeCloseTo(Math.PI);
+  });
+});
+
+describe('EraseMask 擦除遮罩', () => {
+  it('擦圆、擦线、比例', () => {
+    const m = new EraseMask(0, 0, 100, 100, 10, 10);
+    expect(m.clearedRatio()).toBe(0);
+    const n = m.eraseCircle(50, 50, 10);
+    expect(n).toBeGreaterThan(0);
+    expect(m.clearedRatio()).toBeCloseTo(n / 100);
+    // 再擦同一处不重复计数
+    expect(m.eraseCircle(50, 50, 10)).toBe(0);
+    m.eraseLine(5, 5, 95, 5, 6);
+    for (let c = 0; c < 10; c++) expect(m.cells[c]).toBe(0);
+  });
+
+  it('越界擦除安全', () => {
+    const m = new EraseMask(0, 0, 100, 100, 10, 10);
+    expect(m.eraseCircle(-50, -50, 10)).toBe(0);
+    m.eraseCircle(0, 0, 15);
+    expect(m.cells[0]).toBe(0);
+  });
+
+  it('雾气回来：regrow 逐渐覆盖', () => {
+    const m = new EraseMask(0, 0, 100, 100, 10, 10);
+    m.fill(0);
+    expect(m.clearedRatio()).toBe(1);
+    m.regrow(100);
+    expect(m.clearedRatio()).toBe(1);
+    m.regrow(100);
+    expect(m.clearedRatio()).toBe(0);
+    m.regrow(1000);
+    expect(m.cells[0]).toBe(255);
+  });
+
+  it('drawMask 合并同档位的相邻格子', () => {
+    const m = new EraseMask(0, 0, 100, 100, 10, 10);
+    let rects = 0;
+    const g = { fillStyle: '', fillRect: () => rects++ } as unknown as CanvasRenderingContext2D;
+    drawMask(g, m, '255,255,255');
+    expect(rects).toBe(10);
+    m.fill(0);
+    rects = 0;
+    drawMask(g, m, '255,255,255');
+    expect(rects).toBe(0);
+    m.fill(255);
+    m.eraseCircle(55, 55, 4);
+    rects = 0;
+    drawMask(g, m, '255,255,255');
+    expect(rects).toBe(11);
+  });
+});
