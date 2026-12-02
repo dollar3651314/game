@@ -380,6 +380,96 @@ async function playLevels21to30(page: Page): Promise<void> {
   await expectWon(page);
 }
 
+async function playLevels31to40(page: Page): Promise<void> {
+  // 31 乌鸦：丢一颗石子，再把吸管插进瓶子
+  await drag(page, 't:stone', 't:mouth');
+  await expect.poll(() => st(page, 'dropped')).toBe(1);
+  await drag(page, 't:straw', 't:mouth');
+  await expectWon(page);
+  await nextLevel(page, 31);
+
+  // 32 地铁：硬挤被弹回；等空车再点他
+  await drag(page, 't:guy', 't:door');
+  await expect.poll(() => st(page, 'bounces')).toBe(1);
+  await expect.poll(() => st(page, 'phase'), { timeout: 10_000 }).toBe('empty');
+  await tap(page, 't:guy');
+  await expectWon(page);
+  await nextLevel(page, 32);
+
+  // 33 跷跷板：加一个玩具不够，把大人挪到平衡点
+  await drag(page, 't:toy0', 't:kidSide');
+  await expect.poll(() => st(page, 'toys')).toBe(1);
+  await page.waitForTimeout(300);
+  await drag(page, 't:adult', 't:balance');
+  await expectWon(page);
+  await nextLevel(page, 33);
+
+  // 34 刻舟求剑：点记号不对，点冒泡的水面
+  await tap(page, 't:mark');
+  await expect.poll(() => st(page, 'marks')).toBe(1);
+  await tap(page, 't:splash');
+  await expectWon(page);
+  await nextLevel(page, 34);
+
+  // 35 泡面：按住倒水到线，书压盖子，等三圈
+  const kettle = await point(page, 't:kettle');
+  await page.mouse.move(kettle.x, kettle.y);
+  await page.mouse.down();
+  await expect.poll(() => st(page, 'level'), { intervals: [5], timeout: 10_000 }).toBeGreaterThanOrEqual(0.76);
+  await page.mouse.up();
+  await expect.poll(() => st(page, 'poured')).toBe(true);
+  await drag(page, 't:book', 't:lid');
+  await expect.poll(() => st(page, 'pressed')).toBe(true);
+  await expectWon(page);
+  await nextLevel(page, 35);
+
+  // 36 龟兔：乌龟骑到兔子背上，再叫醒兔子
+  await drag(page, 't:turtle', 't:rabbitBack');
+  await expect.poll(() => st(page, 'riding')).toBe(true);
+  await tap(page, 't:rabbit');
+  await expectWon(page);
+  await nextLevel(page, 36);
+
+  // 37 杠铃：连点只会脸红；两边各拿下两片再连点
+  for (let i = 0; i < 5; i++) await tap(page, 't:lifter');
+  await expect.poll(async () => (await state(page)).toast).toContain('量力而行');
+  for (const side of ['t:plateL', 't:plateL', 't:plateR', 't:plateR']) {
+    await drag(page, side, 't:rack');
+    await page.waitForTimeout(50);
+  }
+  await expect.poll(() => st(page, 'plates')).toEqual([1, 1]);
+  for (let i = 0; i < 4; i++) await tap(page, 't:lifter');
+  await expectWon(page);
+  await nextLevel(page, 37);
+
+  // 38 摘月亮：挪到手指捏住月亮，按快门
+  await drag(page, 't:boy', 't:align');
+  await expect.poll(() => st(page, 'aligned')).toBe(true);
+  await tap(page, 't:shutter');
+  await expectWon(page);
+  await nextLevel(page, 38);
+
+  // 39 换灯泡：关开关 → 换灯泡 → 开灯
+  await tap(page, 't:switch');
+  await expect.poll(() => st(page, 'on')).toBe(false);
+  await drag(page, 't:newBulb', 't:socket');
+  await expect.poll(() => st(page, 'replaced')).toBe(true);
+  await tap(page, 't:switch');
+  await expectWon(page);
+  await nextLevel(page, 39);
+
+  // 40 视频会议：直接入会被拦；掰屏幕、挡晾衣架、入会
+  await tap(page, 't:join');
+  await expect.poll(async () => (await state(page)).toast).toContain('睡裤');
+  await drag(page, 't:screenTop', 't:screenUp');
+  await expect.poll(() => st(page, 'pantsHidden')).toBe(true);
+  await drag(page, 't:plant', 't:rack');
+  await expect.poll(() => st(page, 'rackCovered')).toBe(true);
+  await tap(page, 't:join');
+  await expect.poll(() => st(page, 'joined')).toBe(true);
+  await expectWon(page);
+}
+
 async function playAll(page: Page): Promise<void> {
   await open(page, '?adms=300');
   await tap(page, 'start');
@@ -388,13 +478,15 @@ async function playAll(page: Page): Promise<void> {
   await playLevels8to20(page);
   await nextLevel(page, 20);
   await playLevels21to30(page);
-  await expect.poll(async () => (await state(page)).unlocked).toBe(29);
+  await nextLevel(page, 30);
+  await playLevels31to40(page);
+  await expect.poll(async () => (await state(page)).unlocked).toBe(39);
   // 最后一关有分享按钮
   await point(page, 'share');
   expect((page as any).__errors).toEqual([]);
 }
 
-test('从开始页一路通关全部 30 关', async ({ page }) => {
+test('从开始页一路通关全部 40 关', async ({ page }) => {
   await playAll(page);
 });
 
@@ -404,7 +496,7 @@ for (const vp of [
 ]) {
   test.describe(`屏幕 ${vp.width}x${vp.height}`, () => {
     test.use({ viewport: vp });
-    test(`${vp.width}x${vp.height} 一路通关全部 30 关`, async ({ page }) => {
+    test(`${vp.width}x${vp.height} 一路通关全部 40 关`, async ({ page }) => {
       await playAll(page);
     });
   });

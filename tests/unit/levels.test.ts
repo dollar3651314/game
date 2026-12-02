@@ -75,9 +75,9 @@ function play(id: string, opts: { tall?: boolean } = {}): Harness {
 }
 
 describe('关卡表', () => {
-  it('30 关、id 唯一、题目简短', () => {
-    expect(LEVELS).toHaveLength(30);
-    expect(new Set(LEVELS.map((l) => l.id)).size).toBe(30);
+  it('40 关、id 唯一、题目简短', () => {
+    expect(LEVELS).toHaveLength(40);
+    expect(new Set(LEVELS.map((l) => l.id)).size).toBe(40);
     for (const l of LEVELS) {
       expect(l.question.length).toBeLessThanOrEqual(16);
       expect(l.hint.length).toBeGreaterThan(0);
