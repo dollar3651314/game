@@ -43,6 +43,11 @@ class TiltedRoomLevel extends Level {
   }
   private readonly tmp: Vec2 = { x: 0, y: 0 };
 
+  /** 指针（屏幕/设计坐标）是否落在房间地板上 */
+  private onFloor(p: Vec2): boolean {
+    return this.toRoom(p, this.tmp).y >= FLOOR_Y;
+  }
+
   override draw(g: G): void {
     const b = this.host.bounds;
     fillBounds(g, b, '#2c2f36');
@@ -117,6 +122,8 @@ class TiltedRoomLevel extends Level {
       this.paintRot.down(r);
       return;
     }
+    // 只有从地板上起手才转房间（防止随手一划误过关）
+    if (!this.onFloor(p)) return;
     this.mode = 'room';
     this.rot.down(p);
   }

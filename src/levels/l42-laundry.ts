@@ -22,6 +22,8 @@ class LaundryLevel extends Level {
   private got = new Set<Item>();
   private fly: Partial<Record<Item, { k: number }>> = {};
   private clipOpen = false;
+  /** 已经点到的件数（点到即算收了） */
+  private taken = 0;
   private sockTries = 0;
   private left = CLOUD_MS;
   private t = 0;
@@ -30,7 +32,8 @@ class LaundryLevel extends Level {
 
   override update(dt: number): void {
     this.t += dt;
-    if (this.finished) return;
+    // 全部点到就停表（最后一件还在飞向篮子也不算淋湿）
+    if (this.finished || this.taken === ITEMS.length) return;
     this.left -= dt;
     if (this.left <= 0) this.fail('下雨了，衣服全淋湿……重来', 1400);
   }
@@ -155,6 +158,7 @@ class LaundryLevel extends Level {
       }
       const f = { k: 0 };
       this.fly[it.key] = f;
+      this.taken++;
       this.tweens.to(f, { k: 1 }, 250, undefined, () => {
         this.got.add(it.key);
         if (this.got.size === ITEMS.length) this.win('全收完了，雨才下来');

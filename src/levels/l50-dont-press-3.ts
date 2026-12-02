@@ -144,6 +144,7 @@ class DontPress3Level extends Level {
       paint(g, null, C.green, 6);
       g.restore();
     }
+    if (this.removed && this.bie.a > 0) this.drawBie(g);
     // 彩带
     if (this.confetti.k > 0) {
       const ck = this.confetti.k;
@@ -175,7 +176,13 @@ class DontPress3Level extends Level {
         align: 'left',
       });
     }
-    if (this.bie.a <= 0) return;
+    // 扔掉以后「别」在舞台层里掉落（draw 里画，位于提示条之下）
+    if (this.bie.a <= 0 || this.removed) return;
+    this.drawBie(g);
+  }
+
+  private drawBie(g: G): void {
+    const s = this.size;
     // 「别」：提示时轻轻晃，拖动时带阴影
     const wob = this.hinting && !this.dragging ? Math.sin(this.t / 90) * (Math.sin(this.t / 1300) > 0.4 ? 0.12 : 0) : 0;
     g.save();

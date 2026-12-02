@@ -203,7 +203,8 @@ class MicrowaveLevel extends Level {
     this.turning = false;
     this.rot.up();
     this.turned++;
-    if (this.inside === 'box') {
+    // 安全检查看实际位置：不锈钢饭盒只要在炉腔里就打火花
+    if (this.inside === 'box' || pointInRect(this.box, CAVITY, 10)) {
       this.sparks = true;
       this.host.vibrate();
       this.fail('冒火花了！金属（不锈钢）不能进微波炉', 1600);
@@ -234,6 +235,13 @@ class MicrowaveLevel extends Level {
     this.held = null;
     const o = this.posOf(h);
     if (pointInRect(o, CAVITY, 20)) {
+      // 一次只能放一样：里面已经有别的东西就放不进去
+      if (this.inside && this.inside !== h) {
+        this.toast('微波炉里已经有东西了，一次放一样');
+        const home = h === 'box' ? BOX_HOME : BOWL_HOME;
+        this.tweens.to(o, { x: home.x, y: home.y }, 250);
+        return;
+      }
       this.inside = h;
       if (h === 'box') this.toast('放进去了……');
       return;

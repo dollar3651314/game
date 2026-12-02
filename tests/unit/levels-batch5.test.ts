@@ -244,3 +244,129 @@ describe.each<Shape>(['normal', 'tall', 'wide'])('第 41–50 关通关（%s）'
     expect(h.out.won).toContain('三部曲');
   });
 });
+
+describe('评审回归（PR #6）', () => {
+  const turn = (h: ReturnType<typeof play>) => {
+    h.level.pointerDown(h.t('knobA'));
+    for (const k of ['knobB', 'knobC', 'knobD']) for (let i = 0; i < 4; i++) h.level.pointerMove(h.t(k));
+    h.level.pointerUp(h.t('knobD'));
+  };
+
+  it('48 微波炉：先放空饭盒再放瓷碗——饭盒还在里面，拧旋钮必须失败', () => {
+    const h = play('microwave');
+    h.drag('box', 'bowl');
+    h.tick(300);
+    h.drag('box', 'oven');
+    h.drag('bowl', 'oven');
+    turn(h);
+    expect(h.out.won).toBeNull();
+    expect(h.out.failed).toContain('金属');
+  });
+
+  it('48 微波炉：先放瓷碗再塞饭盒——饭盒放不进去，加热是安全的', () => {
+    const h = play('microwave');
+    h.drag('box', 'bowl');
+    h.tick(300);
+    h.drag('bowl', 'oven');
+    h.drag('box', 'oven');
+    expect(h.s().inside).toBe('bowl');
+    expect(h.lastToast()).toContain('已经有');
+    h.tick(300);
+    turn(h);
+    h.tick(1400);
+    expect(h.out.failed).toBeNull();
+    expect(h.out.won).toContain('瓷碗');
+  });
+
+  it('48 微波炉：交换——拿出瓷碗换成饭盒会失败；拿出饭盒换成瓷碗能过', () => {
+    const h = play('microwave');
+    h.drag('box', 'bowl');
+    h.tick(300);
+    h.drag('bowl', 'oven');
+    h.drag('bowl', { x: 186, y: 330 });
+    h.tick(300);
+    h.drag('box', 'oven');
+    expect(h.s().inside).toBe('box');
+    turn(h);
+    expect(h.out.failed).toContain('金属');
+
+    const h2 = play('microwave');
+    h2.drag('box', 'bowl');
+    h2.tick(300);
+    h2.drag('box', 'oven');
+    h2.drag('box', { x: 70, y: 326 });
+    h2.tick(300);
+    h2.drag('bowl', 'oven');
+    expect(h2.s().inside).toBe('bowl');
+    turn(h2);
+    h2.tick(1400);
+    expect(h2.out.won).toContain('瓷碗');
+  });
+
+  it('48 微波炉：饭盒（有饭）和瓷碗都往里放——仍然只能放一个；饭盒在里面必失败', () => {
+    const h = play('microwave');
+    h.drag('box', 'oven');
+    h.drag('bowl', 'oven');
+    expect(h.s().inside).toBe('box');
+    turn(h);
+    expect(h.out.failed).toContain('金属');
+  });
+
+  it('47 歪房间：不在地板上起手的随机拖动，一次都不会误过关；地板上起手仍能转', () => {
+    let seed = 12345;
+    const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    let wins = 0;
+    let offFloor = 0;
+    for (let n = 0; n < 400; n++) {
+      const h = play('tilted-room');
+      const from = { x: rnd() * 400, y: rnd() * 400 };
+      if ((h.level as unknown as { onFloor(p: { x: number; y: number }): boolean }).onFloor(from)) continue;
+      offFloor++;
+      const to = { x: rnd() * 400, y: rnd() * 400 };
+      h.drag(from, to, 6);
+      h.tick(600);
+      if (h.out.won) wins++;
+    }
+    expect(offFloor).toBeGreaterThan(150);
+    expect(wins).toBe(0);
+    const h = play('tilted-room');
+    h.drag('floorFrom', 'floorTo', 12);
+    h.tick(600);
+    expect(h.out.won).toContain('房间歪了');
+  });
+
+  it('42 收衣服：最后一件在 7.9 秒点下去，飞行动画中倒计时到了也不算淋湿', () => {
+    const h = play('laundry');
+    for (const k of ['shirt', 'pants', 'towel']) h.tap(k);
+    h.tap('clip');
+    h.tick(CLOUD_MS - 100);
+    h.tap('sock');
+    h.tick(400);
+    expect(h.out.failed).toBeNull();
+    expect(h.out.won).toContain('收完');
+  });
+
+  it('49 快递柜：先把板凳放好再输码，开门后自动踩上去取件', () => {
+    const h = play('parcel-locker');
+    h.drag('stool', 'underTarget');
+    h.drag('banner', 'bannerAway');
+    for (const d of CODE) h.tap(`key:${d}`);
+    h.tap('key:确定');
+    h.tick(1000);
+    expect(h.out.won).toContain('快递到手');
+  });
+
+  it('50 别点：扔掉的「别」不再画在浮层（不会盖住提示条）', () => {
+    const h = play('dont-press-3');
+    h.drag('bie', 'trash');
+    h.tick(100);
+    const texts: string[] = [];
+    const ctx = new Proxy({} as Record<string | symbol, unknown>, {
+      get: (t, k) => (k in t ? t[k] : k === 'fillText' ? (s: string) => texts.push(s) : () => {}),
+      set: (t, k, v) => ((t[k] = v), true),
+    });
+    h.level.drawOverlay(ctx as unknown as CanvasRenderingContext2D);
+    expect(texts).not.toContain('别');
+    expect(texts).toContain('千');
+  });
+});

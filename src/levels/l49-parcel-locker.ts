@@ -43,6 +43,7 @@ class ParcelLockerLevel extends Level {
   private wrong = 0;
   private reachTries = 0;
   private got = false;
+  private climbing = false;
 
   private cell(col: number, row: number): Box {
     return CELLS[row * COLS + col];
@@ -158,6 +159,8 @@ class ParcelLockerLevel extends Level {
       if (this.entered === CODE) {
         this.open = true;
         this.toast('柜门开了——最上面那格');
+        // 板凳已经放好了：直接踩上去取
+        if (this.stoolUnder()) this.climb();
       } else {
         this.wrong++;
         this.toast('取件码不对');
@@ -191,17 +194,31 @@ class ParcelLockerLevel extends Level {
       } else this.tweens.to(this.banner, { x: 0 }, 200);
       return;
     }
-    const t = this.cell(TARGET.col, TARGET.row);
-    const under = Math.abs(this.stool.x - (t.x + t.w / 2)) < 40;
-    if (this.open && under) {
-      this.stool.x = t.x + t.w / 2;
-      this.stool.y = FLOOR;
-      this.tweens.to(this.guy, { x: this.stool.x, up: 34 }, 400, undefined, () => (this.got = true));
-      this.timers.after(900, () => this.win('划通知、输码、搬板凳——快递到手'));
-      return;
-    }
+    const under = this.stoolUnder();
+    if (this.open && under) return this.climb();
     this.stool.y = FLOOR;
-    if (under) this.toast('柜门还没开');
+    if (under) {
+      this.stool.x = this.targetX();
+      this.toast('柜门还没开');
+    }
+  }
+
+  private targetX(): number {
+    const t = this.cell(TARGET.col, TARGET.row);
+    return t.x + t.w / 2;
+  }
+
+  private stoolUnder(): boolean {
+    return Math.abs(this.stool.x - this.targetX()) < 40;
+  }
+
+  private climb(): void {
+    if (this.climbing) return;
+    this.climbing = true;
+    this.stool.x = this.targetX();
+    this.stool.y = FLOOR;
+    this.tweens.to(this.guy, { x: this.stool.x, up: 34 }, 400, undefined, () => (this.got = true));
+    this.timers.after(900, () => this.win('划通知、输码、搬板凳——快递到手'));
   }
 
   override pointerCancel(): void {
