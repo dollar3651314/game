@@ -106,8 +106,12 @@ export class SwipeTracker {
     }
     let t0 = this.ts[oldest];
     if (!this.moving[oldest]) {
-      // 手指从静止开始动：起动时刻取「第一个移动采样前一帧」与静止采样时刻的较晚者
-      t0 = Math.max(t0, this.ts[(oldest + 1) % SAMPLES] - FRAME_MS);
+      // 手指从静止开始动：假定起动发生在第一个移动采样之前「一个事件间隔」内。
+      // 事件间隔取静止采样与它前一个采样的实际间隔（至少一帧）；按下点没有前一个采样，按一帧算。
+      const back = (newest - oldest + SAMPLES) % SAMPLES;
+      const prev = (oldest + SAMPLES - 1) % SAMPLES;
+      const interval = back + 1 < this.n ? this.ts[oldest] - this.ts[prev] : 0;
+      t0 = Math.max(t0, this.ts[(oldest + 1) % SAMPLES] - Math.max(FRAME_MS, interval));
     }
     // 同一毫秒内的事件按 1 毫秒算，避免除零（这本身就意味着非常快）
     const dt = Math.max(1, tNew - t0);

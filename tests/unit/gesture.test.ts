@@ -283,3 +283,15 @@ describe('评审回归：PathFollow 只靠移动前进', () => {
     expect(f.reached).toBeLessThanOrEqual(10 + 40 + 1);
   });
 });
+
+describe('评审回归：事件间隔大时的起动时刻', () => {
+  it('事件每 100ms 一次的中速拖动（中间有原地事件）不判为快', () => {
+    const t = new SwipeTracker();
+    t.down({ x: 0, y: 0 }, 0);
+    t.move({ x: 0, y: 0 }, 100);
+    t.move({ x: 0, y: 50 }, 200);
+    expect(t.vy).toBeLessThanOrEqual(0.5 + 1e-9);
+    t.move({ x: 0, y: 100 }, 300);
+    expect(t.vy).toBeLessThanOrEqual(0.5 + 1e-9);
+  });
+});

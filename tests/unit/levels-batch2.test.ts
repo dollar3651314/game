@@ -84,7 +84,8 @@ function play(id: string, shape: Shape = 'normal') {
 
 describe('关卡顺序（docs/关卡清单.md）', () => {
   it('1–20 关 id 顺序', () => {
-    expect(LEVELS.map((l) => l.id)).toEqual([
+    // 只核对前 20 关；第 21 关起由 levels-batch3.test.ts 核对
+    expect(LEVELS.slice(0, 20).map((l) => l.id)).toEqual([
       'sheep',
       'odd-char',
       'dont-press',

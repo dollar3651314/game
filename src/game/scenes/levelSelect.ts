@@ -50,7 +50,11 @@ export class LevelSelectScene implements Scene {
       paint(g, open ? C.card : '#d9c46a', C.ink, 3);
       if (open) text(g, String(i + 1), r.x + r.w / 2, r.y + r.h / 2 + sink, { size: r.w * 0.42, weight: 900 });
       else drawLock(g, r.x + r.w / 2, r.y + r.h / 2, r.w * 0.36);
-      if (p.isCleared(i)) drawCheck(g, r.x + r.w - 12, r.y + 12 + sink, 20);
+      if (p.isCleared(i)) {
+        // 格子小（5 列）时对勾也跟着缩小，避免盖住关卡号
+        const cs = Math.min(20, r.w * 0.3);
+        drawCheck(g, r.x + r.w - cs * 0.6, r.y + cs * 0.6 + sink, cs);
+      }
     });
     const last = this.cells[this.cells.length - 1];
     if (last) {
