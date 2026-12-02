@@ -2,8 +2,13 @@
 import { CONFIG } from '../config';
 import type { Platform, PointerInput, RewardedResult, Viewport } from './types';
 
-/** 抖音小游戏平台实现。仅在抖音运行时（存在全局 tt）中使用。 */
-export function createDouyinPlatform(): Platform {
+export interface DouyinAdOptions {
+  rewardedVideoAdUnitId: string;
+  interstitialAdUnitId: string;
+}
+
+/** 抖音小游戏平台实现。仅在抖音运行时（存在全局 tt）中使用。广告位可注入，便于单测。 */
+export function createDouyinPlatform(ads: DouyinAdOptions = CONFIG.ads): Platform {
   const info = tt.getSystemInfoSync();
   // 第一次 createCanvas() 返回的是上屏画布
   const canvas = tt.createCanvas();
@@ -26,19 +31,23 @@ export function createDouyinPlatform(): Platform {
   };
 
   // ---------- 激励视频：全局单例，监听只注册一次 ----------
+  // 每次请求有唯一 token，结果只结算一次；结算后（含 onError、新请求顶替）不再重试 show，
+  // 避免「已经按失败处理了，过一会儿视频又弹出来」。
   let rewarded: TTRewardedVideoAd | null = null;
-  let pending: ((r: RewardedResult) => void) | null = null;
+  let pending: { token: number; resolve: (r: RewardedResult) => void } | null = null;
+  let seq = 0;
   const settle = (r: RewardedResult) => {
     const p = pending;
     pending = null;
-    p?.(r);
+    p?.resolve(r);
   };
+  const isCurrent = (token: number) => pending !== null && pending.token === token;
   const getRewarded = (): TTRewardedVideoAd | null => {
-    if (!CONFIG.ads.rewardedVideoAdUnitId) return null;
+    if (!ads.rewardedVideoAdUnitId) return null;
     if (!rewarded) {
-      rewarded = tt.createRewardedVideoAd({ adUnitId: CONFIG.ads.rewardedVideoAdUnitId });
-      // 官方文档：只有 res.isEnded 为 true 才发奖励；res 缺省时按看完处理（与微信低版本行为一致）
-      rewarded.onClose((res) => settle(res === undefined || res.isEnded ? 'completed' : 'cancelled'));
+      rewarded = tt.createRewardedVideoAd({ adUnitId: ads.rewardedVideoAdUnitId });
+      // 官方文档：只有 res.isEnded === true 才发奖励；缺省/false 一律按未看完
+      rewarded.onClose((res) => settle(res?.isEnded === true ? 'completed' : 'cancelled'));
       rewarded.onError(() => settle('error'));
     }
     return rewarded;
@@ -84,22 +93,39 @@ export function createDouyinPlatform(): Platform {
       }
     },
     showRewardedAd() {
-      const ad = getRewarded();
-      if (!ad) return Promise.resolve<RewardedResult>('error');
+      let ad: TTRewardedVideoAd | null;
+      try {
+        ad = getRewarded();
+      } catch {
+        return Promise.resolve<RewardedResult>('error');
+      }
+      if (!ad) return Promise.resolve<RewardedResult>('unavailable');
+      const a = ad;
       if (pending) settle('cancelled');
+      const token = ++seq;
       return new Promise<RewardedResult>((resolve) => {
-        pending = resolve;
-        ad.show()
-          .catch(() => ad.load().then(() => ad.show()))
-          .catch(() => settle('error'));
+        pending = { token, resolve };
+        const fail = () => {
+          if (isCurrent(token)) settle('error');
+        };
+        a.show().catch(() => {
+          // show 失败：只在本次请求仍未结算时重试一次 load → show
+          if (!isCurrent(token)) return;
+          a.load()
+            .then(() => (isCurrent(token) ? a.show() : undefined))
+            .catch(fail);
+        });
       });
     },
+    abandonRewardedAd() {
+      settle('error');
+    },
     showInterstitialAd() {
-      if (!CONFIG.ads.interstitialAdUnitId) return Promise.resolve(false);
+      if (!ads.interstitialAdUnitId) return Promise.resolve(false);
       return new Promise<boolean>((resolve) => {
         let ad: TTInterstitialAd;
         try {
-          ad = tt.createInterstitialAd({ adUnitId: CONFIG.ads.interstitialAdUnitId });
+          ad = tt.createInterstitialAd({ adUnitId: ads.interstitialAdUnitId });
         } catch {
           resolve(false);
           return;

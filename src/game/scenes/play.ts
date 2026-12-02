@@ -162,6 +162,11 @@ export class PlayScene implements Scene {
       this.toast.show(`视频暂时没加载出来，这次免费送你——${this.def.hint}`, 4200);
       return;
     }
+    if (r === 'unavailable') {
+      this.hintsShown++;
+      this.toast.show(`直接送你一次提示：${this.def.hint}`, 4200);
+      return;
+    }
     show();
   }
 
@@ -266,6 +271,15 @@ export class PlayScene implements Scene {
     this.level.pointerDown(toDesign(this.fit, p));
   }
 
+  pointerCancel(): void {
+    this.hud.cancel();
+    this.winUi.cancel();
+    if (this.levelHasPointer) {
+      this.levelHasPointer = false;
+      this.level.pointerCancel();
+    }
+  }
+
   pointerMove(p: Vec2): void {
     if (this.won) return this.winUi.pointerMove(p);
     this.hud.pointerMove(p);
@@ -317,6 +331,7 @@ export class PlayScene implements Scene {
       failed: this.failed,
       toast: this.toast.visible ? this.toast.message : '',
       hintsShown: this.hintsShown,
+      wrapCacheSize: this.game.wrapCacheSize,
       viewport: { w: this.vp.width, h: this.vp.height },
       state: this.level.debugState(),
     };

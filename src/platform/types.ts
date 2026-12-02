@@ -28,8 +28,11 @@ export interface Viewport {
   safeBottom: number;
 }
 
-/** 激励视频结果：completed=看完（发奖励），cancelled=中途关闭，error=拉取/播放失败或未配置 */
-export type RewardedResult = 'completed' | 'cancelled' | 'error';
+/**
+ * 激励视频结果：completed=看完（发奖励），cancelled=中途关闭，error=拉取/播放失败或超时，
+ * unavailable=未配置广告位（没有尝试展示）
+ */
+export type RewardedResult = 'completed' | 'cancelled' | 'error' | 'unavailable';
 
 export interface Platform {
   readonly name: 'douyin' | 'web';
@@ -44,7 +47,10 @@ export interface Platform {
   now(): number;
   storageGet(key: string): string | null;
   storageSet(key: string, value: string): void;
+  /** 同一时间只有一个请求；每个请求的 Promise 只结算一次 */
   showRewardedAd(): Promise<RewardedResult>;
+  /** 放弃当前激励视频请求（超时用）：之后不再重试展示，迟到的回调被忽略 */
+  abandonRewardedAd(): void;
   /** 返回是否真的展示了 */
   showInterstitialAd(): Promise<boolean>;
   /** 发起分享；返回 false 表示当前平台不支持（调用方给出提示） */

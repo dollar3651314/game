@@ -100,6 +100,12 @@ export class ButtonGroup {
     return b.contains(p, 12) ? b : null;
   }
 
+  /** 取消按下状态（不算点击） */
+  cancel(): void {
+    if (this.down) this.down.pressed = false;
+    this.down = null;
+  }
+
   update(dtMs: number): void {
     for (const b of this.buttons) b.update(dtMs);
   }

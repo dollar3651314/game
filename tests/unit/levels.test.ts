@@ -215,3 +215,17 @@ describe('过关后不再重复触发', () => {
     expect(wins).toBe(1);
   });
 });
+
+describe('第 7 关选对后立即锁定输入', () => {
+  it('选房贷后再点其他选项无效', () => {
+    const h = play('heaviest');
+    h.tap('opt:loan');
+    expect(h.s().locked).toBe(true);
+    const toasts = h.toasts.length;
+    h.tap('opt:same');
+    expect(h.s().onPan).toBe('loan');
+    expect(h.toasts.length).toBe(toasts);
+    h.tick(700);
+    expect(h.won).toContain('最重');
+  });
+});

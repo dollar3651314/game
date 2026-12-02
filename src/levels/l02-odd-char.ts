@@ -71,6 +71,10 @@ class OddCharLevel extends Level {
     }
   }
 
+  override pointerCancel(): void {
+    this.downIdx = -1;
+  }
+
   override debugTargets(): Record<string, Vec2> {
     const other = (this.odd + 7) % (N * N);
     return { odd: rectCenter(this.cells[this.odd].r), same: rectCenter(this.cells[other].r) };

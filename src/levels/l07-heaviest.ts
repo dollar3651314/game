@@ -67,6 +67,8 @@ class HeaviestLevel extends Level {
   private opts = new ButtonGroup();
   private beam = { tilt: 0 };
   private onPan: Item | null = null;
+  /** 选对后立刻锁定输入（过关浮层要 600ms 后才出现） */
+  private locked = false;
 
   override setup(): void {
     this.opts.buttons = optionButtons(
@@ -115,6 +117,7 @@ class HeaviestLevel extends Level {
   }
 
   override pointerDown(p: Vec2): void {
+    if (this.locked) return;
     this.opts.pointerDown(p);
   }
 
@@ -123,11 +126,13 @@ class HeaviestLevel extends Level {
   }
 
   override pointerUp(p: Vec2): void {
+    if (this.locked) return;
     const btn = this.opts.pointerUp(p);
     if (!btn) return;
     const item = ITEMS[this.opts.buttons.indexOf(btn)].key;
     this.onPan = item;
     if (item === 'loan') {
+      this.locked = true;
       // 房贷一放上去，秤直接压到底
       this.tweens.to(this.beam, { tilt: -0.32 }, 450, Ease.outBack);
       this.timers.after(600, () => this.win('压得喘不过气，最重没错'));
@@ -136,6 +141,10 @@ class HeaviestLevel extends Level {
     this.wobble();
     btn.shake.start();
     this.toast(item === 'same' ? '物理满分，生活零分' : '再想想，有更重的');
+  }
+
+  override pointerCancel(): void {
+    this.opts.cancel();
   }
 
   private wobble(): void {
@@ -153,7 +162,7 @@ class HeaviestLevel extends Level {
   }
 
   override debugState(): Record<string, unknown> {
-    return { onPan: this.onPan, tilt: this.beam.tilt };
+    return { onPan: this.onPan, tilt: this.beam.tilt, locked: this.locked };
   }
 }
 

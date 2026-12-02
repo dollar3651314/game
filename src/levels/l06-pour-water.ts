@@ -110,6 +110,11 @@ class PourWaterLevel extends Level {
     this.release();
   }
 
+  /** 切后台等导致触摸被取消：停止倒水，不判定 */
+  override pointerCancel(): void {
+    this.stopPour();
+  }
+
   override debugTargets(): Record<string, Vec2> {
     return { tap: rectCenter(this.btn.rect) };
   }

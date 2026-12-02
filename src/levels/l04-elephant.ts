@@ -126,6 +126,13 @@ class ElephantLevel extends Level {
     this.drag.up(p);
   }
 
+  override pointerCancel(): void {
+    if (!this.drag.dragging) return;
+    this.drag.cancel();
+    // 拖到一半被打断：放回起点（已经放进冰箱的不受影响）
+    if (this.step < 2) this.tweens.to(this.ele, { x: START.x, y: START.y }, 300);
+  }
+
   override debugTargets(): Record<string, Vec2> {
     return {
       door: this.door.open < 0.5 ? { x: 300, y: 215 } : { x: 366, y: 215 },

@@ -35,11 +35,24 @@ export class Game {
     return this.platform.ctx;
   }
 
-  /** 按当前字体折行 */
+  private wrapCache = new Map<string, string[]>();
+
+  /** 按当前字体折行。结果按（文本、宽度、字号）缓存，避免每帧重复测量 */
   wrap(s: string, maxWidth: number, size: number, weight: 'bold' | 'normal' = 'bold'): string[] {
+    const key = `${size}|${weight}|${Math.round(maxWidth)}|${s}`;
+    const hit = this.wrapCache.get(key);
+    if (hit) return hit;
     const g = this.g;
     g.font = font(size, weight);
-    return wrapText(s, maxWidth, (t) => g.measureText(t).width);
+    const lines = wrapText(s, maxWidth, (t) => g.measureText(t).width);
+    if (this.wrapCache.size >= 128) this.wrapCache.clear();
+    this.wrapCache.set(key, lines);
+    return lines;
+  }
+
+  /** 测试用：当前折行缓存条目数 */
+  get wrapCacheSize(): number {
+    return this.wrapCache.size;
   }
 
   start(): void {
@@ -52,10 +65,10 @@ export class Game {
         this.scene.pointerDown(p);
       } else if (e.id === this.pointerId) {
         if (e.phase === 'move') this.scene.pointerMove(p);
-        else {
+        else if (e.phase === 'up') {
           this.pointerId = null;
           this.scene.pointerUp(p);
-        }
+        } else this.cancelPointer();
       }
     });
     this.platform.onResize(() => {
@@ -65,6 +78,10 @@ export class Game {
     this.platform.onVisibility((visible) => {
       this.paused = !visible;
       this.last = this.platform.now();
+      // 切后台时可能收不到 touchend/touchcancel：主动取消当前触摸，避免输入卡死（如倒水一直倒）
+      this.cancelPointer();
+      // 后台期间计时器可能被冻结，回前台按墙钟检查广告是否超时
+      if (visible) this.ads.poll(this.last);
     });
     this.goStart();
     this.last = this.platform.now();
@@ -73,11 +90,19 @@ export class Game {
       // 切后台回来或卡顿时不要一次推进太多
       const dt = Math.min(50, Math.max(0, now - this.last));
       this.last = now;
+      this.ads.poll(now);
       if (!this.paused && !this.ads.busy) this.scene.update(dt);
       this.render();
       this.platform.requestFrame(frame);
     };
     this.platform.requestFrame(frame);
+  }
+
+  /** 取消当前触摸（不算点击） */
+  cancelPointer(): void {
+    if (this.pointerId === null) return;
+    this.pointerId = null;
+    this.scene.pointerCancel();
   }
 
   private render(): void {

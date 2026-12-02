@@ -95,6 +95,12 @@ class WakeUpLevel extends Level {
     this.drag.up(p);
   }
 
+  override pointerCancel(): void {
+    if (!this.drag.dragging) return;
+    this.drag.cancel();
+    this.tweens.to(this.sticker, { x: HOME.x, y: HOME.y }, 300);
+  }
+
   override debugTargets(): Record<string, Vec2> {
     return { sticker: { ...this.sticker }, guy: { x: 200, y: 230 } };
   }

@@ -81,6 +81,10 @@ class SheepLevel extends Level {
     }
   }
 
+  override pointerCancel(): void {
+    this.opts.cancel();
+  }
+
   override debugTargets(): Record<string, Vec2> {
     const t: Record<string, Vec2> = { bush: { x: 300 + this.bush.dx, y: 300 + this.bush.dy } };
     for (const b of this.opts.buttons) t[`opt:${b.label}`] = rectCenter(b.rect);

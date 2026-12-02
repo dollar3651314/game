@@ -61,6 +61,10 @@ class DontPressLevel extends Level {
     this.pressed = false;
   }
 
+  override pointerCancel(): void {
+    this.pressed = false;
+  }
+
   override debugTargets(): Record<string, Vec2> {
     return { button: this.center };
   }

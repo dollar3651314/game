@@ -73,6 +73,11 @@ export class LevelSelectScene implements Scene {
     this.ui.pointerMove(p);
   }
 
+  pointerCancel(): void {
+    this.ui.cancel();
+    this.downCell = -1;
+  }
+
   pointerUp(p: Vec2): void {
     if (this.ui.pointerUp(p) === this.back) {
       this.game.goStart();

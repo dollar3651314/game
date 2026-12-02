@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { MemoryKV } from '../../src/core/storage';
 import { AdPolicy, DEFAULT_AD_POLICY } from '../../src/game/adPolicy';
-import { AdService } from '../../src/game/ads';
+import { AD_TIMEOUT_MS, AdService } from '../../src/game/ads';
 import { PROGRESS_KEY, Progress } from '../../src/game/progress';
 import type { RewardedResult } from '../../src/platform/types';
 import { HEALTH_ADVICE } from '../../src/config';
@@ -118,5 +118,133 @@ describe('健康游戏忠告', () => {
     expect(HEALTH_ADVICE.join('')).toBe(
       '抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。',
     );
+  });
+});
+
+describe('AdService 超时与结算', () => {
+  const never = <T>() => new Promise<T>(() => {});
+
+  it('激励视频无回调：90s 后超时解除 busy，按出错兜底并记入频控', async () => {
+    let now = 0;
+    const abandon = vi.fn();
+    const svc = new AdService({
+      now: () => now,
+      showRewardedAd: () => never(),
+      showInterstitialAd: () => Promise.resolve(true),
+      abandonRewardedAd: abandon,
+    });
+    for (let i = 0; i < 3; i++) svc.recordWin();
+    now = 40_000;
+    const r = svc.rewardedForHint();
+    expect(svc.busy).toBe(true);
+    now = 40_000 + AD_TIMEOUT_MS - 1;
+    svc.poll(now);
+    expect(svc.busy).toBe(true);
+    now = 40_000 + AD_TIMEOUT_MS;
+    svc.poll(now);
+    expect(svc.busy).toBe(false);
+    expect(await r).toBe('free');
+    expect(abandon).toHaveBeenCalledOnce();
+    // 激励视频（即使超时）后 60s 内不弹插屏
+    expect(svc.policy.canShowInterstitial(now + 30_000)).toBe(false);
+  });
+
+  it('超时后平台迟到的结果被忽略，下一次请求正常', async () => {
+    let now = 0;
+    let lateResolve!: (r: 'completed') => void;
+    let first = true;
+    const svc = new AdService(
+      {
+        now: () => now,
+        showRewardedAd: () =>
+          first ? ((first = false), new Promise((r) => (lateResolve = r))) : Promise.resolve('cancelled' as const),
+        showInterstitialAd: () => Promise.resolve(true),
+      },
+      undefined,
+      1000,
+    );
+    const r = svc.rewardedForHint();
+    now = 1000;
+    svc.poll(now);
+    expect(await r).toBe('free');
+    lateResolve('completed');
+    await Promise.resolve();
+    expect(svc.busy).toBe(false);
+    expect(await svc.rewardedForHint()).toBe('cancelled');
+  });
+
+  it('插屏无回调也会超时解除 busy', async () => {
+    let now = 31_000;
+    const svc = new AdService(
+      { now: () => now, showRewardedAd: () => never(), showInterstitialAd: () => never() },
+      new AdPolicy(0),
+      5000,
+    );
+    for (let i = 0; i < 3; i++) svc.recordWin();
+    const r = svc.maybeInterstitial();
+    expect(svc.busy).toBe(true);
+    now += 5000;
+    svc.poll(now);
+    await r;
+    expect(svc.busy).toBe(false);
+  });
+
+  it('未配置广告位 → unavailable，不计入激励视频频控', async () => {
+    const svc = new AdService(
+      {
+        now: () => 100_000,
+        showRewardedAd: () => Promise.resolve('unavailable' as const),
+        showInterstitialAd: () => Promise.resolve(true),
+      },
+      new AdPolicy(0),
+    );
+    for (let i = 0; i < 3; i++) svc.recordWin();
+    expect(await svc.rewardedForHint()).toBe('unavailable');
+    expect(svc.policy.canShowInterstitial(100_000)).toBe(true);
+  });
+});
+
+describe('Progress v2（按关卡 id 存档）', () => {
+  it('v1 旧档迁移：下标转 id，写回 v2', () => {
+    const kv = new MemoryKV();
+    kv.set(PROGRESS_KEY, JSON.stringify({ current: 1, unlocked: 1, cleared: ['a'] }));
+    const p = new Progress(kv, IDS);
+    expect(p.current).toBe(1);
+    expect(p.unlocked).toBe(1);
+    p.setCurrent(1);
+    expect(JSON.parse(kv.get(PROGRESS_KEY) as string)).toMatchObject({
+      v: 2,
+      currentId: 'b',
+      unlockedId: 'b',
+      cleared: ['a'],
+    });
+  });
+
+  it('中间插入新关卡后，进度跟着 id 走，不会错位', () => {
+    const kv = new MemoryKV();
+    const p = new Progress(kv, ['a', 'b', 'c']);
+    p.markCleared(0);
+    p.markCleared(1);
+    p.setCurrent(2);
+    // 新版本在 a 和 b 之间插入 x
+    const p2 = new Progress(kv, ['a', 'x', 'b', 'c']);
+    expect(p2.current).toBe(3); // 仍然是关卡 c
+    expect(p2.isCleared(0)).toBe(true);
+    expect(p2.isCleared(2)).toBe(true);
+    expect(p2.isCleared(1)).toBe(false);
+    expect(p2.isUnlocked(1)).toBe(true); // 插入的新关可玩
+    expect(p2.unlocked).toBe(3);
+  });
+
+  it('存档里的关卡被删除时退回下标并夹紧', () => {
+    const kv = new MemoryKV();
+    kv.set(
+      PROGRESS_KEY,
+      JSON.stringify({ v: 2, current: 2, currentId: 'gone', unlocked: 2, unlockedId: 'gone', cleared: ['a', 'gone'] }),
+    );
+    const p = new Progress(kv, IDS);
+    expect(p.unlocked).toBe(2);
+    expect(p.current).toBe(2);
+    expect(p.clearedCount).toBe(1);
   });
 });

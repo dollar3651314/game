@@ -54,6 +54,8 @@ export abstract class Level {
   pointerDown(_p: Vec2): void {}
   pointerMove(_p: Vec2): void {}
   pointerUp(_p: Vec2): void {}
+  /** 触摸被系统取消：结束按下/拖动但不判定结果（默认什么都不做） */
+  pointerCancel(): void {}
 
   /** 测试用：关键可交互点（设计坐标），e2e 通过名字点击 */
   debugTargets(): Record<string, Vec2> {

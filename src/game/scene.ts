@@ -10,6 +10,8 @@ export interface Scene {
   pointerDown(p: Vec2): void;
   pointerMove(p: Vec2): void;
   pointerUp(p: Vec2): void;
+  /** 触摸被系统取消（切后台、来电等）：清理按下/拖动状态，不触发点击 */
+  pointerCancel(): void;
   /** 测试用：可点击元素的屏幕坐标（逻辑像素） */
   debugPoints?(): Record<string, Vec2>;
   debugState?(): Record<string, unknown>;

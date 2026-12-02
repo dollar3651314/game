@@ -118,6 +118,9 @@ export function createWebPlatform(root: HTMLElement = document.body): Platform {
       const outcome: RewardedResult = adMode === 'error' ? 'error' : adMode === 'cancel' ? 'cancelled' : 'completed';
       return fakeAd('激励视频广告', outcome);
     },
+    abandonRewardedAd() {
+      // 假广告总会自己结束，无需处理
+    },
     async showInterstitialAd() {
       await fakeAd('插屏广告', 'completed');
       return true;

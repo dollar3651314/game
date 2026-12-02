@@ -93,6 +93,10 @@ export class StartScene implements Scene {
     this.ui.pointerMove(p);
   }
 
+  pointerCancel(): void {
+    this.ui.cancel();
+  }
+
   pointerUp(p: Vec2): void {
     const b = this.ui.pointerUp(p);
     if (b === this.play) this.game.goPlay(this.game.progress.current);
