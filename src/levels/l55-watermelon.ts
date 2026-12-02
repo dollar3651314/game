@@ -33,6 +33,7 @@ class WatermelonLevel extends Level {
   private cur: Vec2 = { x: 0, y: 0 };
   private unfair = 0;
   private done = false;
+  private clearTimer: number | undefined;
   private t = 0;
 
   override update(dt: number): void {
@@ -96,6 +97,8 @@ class WatermelonLevel extends Level {
     if (this.done) return;
     if (!this.dog && (pointInRect(p, rect(TAIL.x - 20, CLOTH.y, 60, 70)) || pointInRect(p, CLOTH))) {
       this.dog = true;
+      this.timers.cancel(this.clearTimer);
+      this.clearTimer = undefined;
       this.cuts.length = 0;
       this.toast('桌布下面还有狗狗！一共 4 份');
       return;
@@ -130,7 +133,12 @@ class WatermelonLevel extends Level {
       this.unfair++;
       this.cuts.push({ a, x0: d.x, y0: d.y, x1: p.x, y1: p.y });
       this.toast(this.unfair === 1 ? '三个人怎么切都不公平……' : '还是不公平，有人少了');
-      this.timers.after(700, () => (this.cuts.length = 0));
+      // 只清这一次「不公平」的刀口；掀桌布或再切一刀时取消
+      this.timers.cancel(this.clearTimer);
+      this.clearTimer = this.timers.after(700, () => {
+        this.clearTimer = undefined;
+        this.cuts.length = 0;
+      });
       return;
     }
     if (this.cuts.length === 0) {

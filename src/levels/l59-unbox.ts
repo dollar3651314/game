@@ -13,7 +13,9 @@ const KEY = { x: 52, y: 372 };
 /** 第 59 关：拆开这个快递——手撕不开；掀开脚垫拿钥匙，沿胶带缝划开，一层又一层 */
 class UnboxLevel extends Level {
   private layer = 0;
-  private seam = this.makeSeam(0);
+  private seam = this.makeSeam(0, false);
+  /** 反方向（从右往左）沿缝划也算 */
+  private seamBack = this.makeSeam(0, true);
   private mat = { x: MAT_HOME.x, y: MAT_HOME.y };
   private matMoved = false;
   private hasKey = false;
@@ -23,18 +25,13 @@ class UnboxLevel extends Level {
   private open = { k: 0 };
   private done = false;
 
-  private makeSeam(i: number): PathFollow {
+  private makeSeam(i: number, reverse: boolean): PathFollow {
     const r = BOXES[i];
     // 里面那层画的时候上移了 30
     const y = r.y + 14 - (i === 1 ? 30 : 0);
-    return new PathFollow(
-      [
-        { x: r.x + 10, y },
-        { x: r.x + r.w - 10, y },
-      ],
-      26,
-      40,
-    );
+    const a = { x: r.x + 10, y };
+    const b = { x: r.x + r.w - 10, y };
+    return new PathFollow(reverse ? [b, a] : [a, b], 26, 40);
   }
 
   override draw(g: G): void {
@@ -61,7 +58,7 @@ class UnboxLevel extends Level {
     if (this.layer === 0) {
       roundRectPath(g, r0.x, r0.y, r0.w, r0.h, 6);
       paint(g, '#d9a066');
-      this.drawTape(g, r0, this.seam.progress);
+      this.drawTape(g, r0);
     } else {
       // 外层敞开，露出里面那层
       roundRectPath(g, r0.x, r0.y + 40, r0.w, r0.h - 40, 6);
@@ -70,7 +67,7 @@ class UnboxLevel extends Level {
       if (this.layer === 1) {
         roundRectPath(g, r1.x, r1.y - 30, r1.w, r1.h, 6);
         paint(g, '#e6b47a');
-        this.drawTape(g, { ...r1, y: r1.y - 30 }, this.seam.progress);
+        this.drawTape(g, { ...r1, y: r1.y - 30 });
       } else {
         // 最里面：一把开箱小刀
         roundRectPath(g, r1.x, r1.y - 30 + 40, r1.w, r1.h - 40, 6);
@@ -91,15 +88,23 @@ class UnboxLevel extends Level {
   }
 
   /** 缠满的胶带；已划开的部分画成缝 */
-  private drawTape(g: G, r: { x: number; y: number; w: number; h: number }, prog: number): void {
+  private drawTape(g: G, r: { x: number; y: number; w: number; h: number }): void {
+    const fwd = this.seam.progress;
+    const back = this.seamBack.progress;
     g.fillStyle = 'rgba(200,170,110,0.9)';
     g.fillRect(r.x, r.y + 6, r.w, 16);
     g.fillRect(r.x + r.w / 2 - 8, r.y, 16, r.h);
     g.fillRect(r.x, r.y + r.h / 2 - 8, r.w, 16);
-    if (prog > 0) {
+    // 已划开的缝：从左划画在左边，从右划画在右边
+    if (fwd > 0 || back > 0) {
       g.beginPath();
-      g.moveTo(r.x + 10, r.y + 14);
-      g.lineTo(r.x + 10 + (r.w - 20) * prog, r.y + 14);
+      if (fwd >= back) {
+        g.moveTo(r.x + 10, r.y + 14);
+        g.lineTo(r.x + 10 + (r.w - 20) * fwd, r.y + 14);
+      } else {
+        g.moveTo(r.x + r.w - 10, r.y + 14);
+        g.lineTo(r.x + r.w - 10 - (r.w - 20) * back, r.y + 14);
+      }
       paint(g, null, C.ink, 3);
     }
   }
@@ -125,7 +130,10 @@ class UnboxLevel extends Level {
     }
     if (this.layer < 2 && pointInRect(p, this.seamRect())) {
       this.hold = 'swipe';
-      if (this.hasKey) this.seam.down(p);
+      if (this.hasKey) {
+        this.seam.down(p);
+        this.seamBack.down(p);
+      }
     }
   }
 
@@ -138,7 +146,8 @@ class UnboxLevel extends Level {
     }
     if (this.hold === 'swipe' && this.hasKey) {
       this.seam.move(p);
-      if (this.seam.progress >= 0.95) this.openLayer();
+      this.seamBack.move(p);
+      if (this.seam.progress >= 0.95 || this.seamBack.progress >= 0.95) this.openLayer();
     }
   }
 
@@ -158,18 +167,21 @@ class UnboxLevel extends Level {
       return;
     }
     this.seam.up();
+    this.seamBack.up();
     if (!this.hasKey) {
       this.tries++;
-      this.toast(this.tries === 1 ? '胶带太结实了，手撕不开' : '指甲都劈了也撕不开……找个工具？');
+      this.toast(this.tries === 1 ? '胶带太结实了，手撕不开' : '胶带太结实，手撕不开……找个工具？');
     }
   }
 
   private openLayer(): void {
     this.seam.up();
+    this.seamBack.up();
     this.hold = null;
     this.layer++;
     if (this.layer === 1) {
-      this.seam = this.makeSeam(1);
+      this.seam = this.makeSeam(1, false);
+      this.seamBack = this.makeSeam(1, true);
       this.toast('打开了……里面还有一层');
       return;
     }
@@ -181,6 +193,7 @@ class UnboxLevel extends Level {
   override pointerCancel(): void {
     this.hold = null;
     this.seam.up();
+    this.seamBack.up();
   }
 
   override debugTargets(): Record<string, Vec2> {

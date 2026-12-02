@@ -90,7 +90,9 @@ class LiftCatLevel extends Level {
     if (this.lifted) return;
     if (phase === 'down') {
       if (!pointInRect(p, HIT)) return;
-      const slot = this.ids.indexOf(-1);
+      // 同一个 id 已经登记过（丢了 up）：覆盖旧记录，不会一根手指算成两根
+      const existing = this.ids.indexOf(id);
+      const slot = existing >= 0 ? existing : this.ids.indexOf(-1);
       if (slot < 0) return;
       this.ids[slot] = id;
       this.sx[slot] = p.x;
