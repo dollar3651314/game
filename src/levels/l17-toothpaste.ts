@@ -18,7 +18,7 @@ class ToothpasteLevel extends Level {
       { x: HEAD_X, y: Y },
     ],
     42,
-    70,
+    40,
   );
   private squeezes = 0;
   private down: Vec2 | null = null;

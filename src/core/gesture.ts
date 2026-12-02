@@ -9,6 +9,10 @@ import type { Vec2 } from './geom';
 
 /** 采样环形缓冲区长度 */
 const SAMPLES = 8;
+/** 位移小于这个值的采样算「静止」（按下点、原地抖动） */
+const STILL = 0.5;
+/** 从静止开始移动时，假定手指最多在第一个移动采样之前一帧才开始动 */
+const FRAME_MS = 16;
 
 /**
  * 记录最近几次指针位置，估算滑动速度（设计单位 / 毫秒）。
@@ -18,6 +22,8 @@ export class SwipeTracker {
   private readonly xs = new Float64Array(SAMPLES);
   private readonly ys = new Float64Array(SAMPLES);
   private readonly ts = new Float64Array(SAMPLES);
+  /** 该采样相对上一个采样是否有位移（0 = 静止） */
+  private readonly moving = new Uint8Array(SAMPLES);
   private n = 0;
   private head = 0;
   active = false;
@@ -77,6 +83,8 @@ export class SwipeTracker {
   }
 
   private push(p: Vec2, t: number): void {
+    const last = (this.head + SAMPLES - 1) % SAMPLES;
+    this.moving[this.head] = this.n > 0 && Math.hypot(p.x - this.xs[last], p.y - this.ys[last]) >= STILL ? 1 : 0;
     this.xs[this.head] = p.x;
     this.ys[this.head] = p.y;
     this.ts[this.head] = t;
@@ -87,15 +95,22 @@ export class SwipeTracker {
   private estimate(): void {
     const newest = (this.head + SAMPLES - 1) % SAMPLES;
     const tNew = this.ts[newest];
-    // 找窗口内最早的一个采样（至少用上一个采样）
+    // 从最新采样往回找窗口内最早的采样（至少用上一个采样）；
+    // 遇到静止的采样就停：按下后停顿的那段时间不算进滑动时长
     let oldest = (newest + SAMPLES - 1) % SAMPLES;
     for (let k = 2; k < this.n; k++) {
+      if (!this.moving[oldest]) break;
       const i = (newest + SAMPLES - k) % SAMPLES;
       if (tNew - this.ts[i] > this.windowMs) break;
       oldest = i;
     }
+    let t0 = this.ts[oldest];
+    if (!this.moving[oldest]) {
+      // 手指从静止开始动：起动时刻取「第一个移动采样前一帧」与静止采样时刻的较晚者
+      t0 = Math.max(t0, this.ts[(oldest + 1) % SAMPLES] - FRAME_MS);
+    }
     // 同一毫秒内的事件按 1 毫秒算，避免除零（这本身就意味着非常快）
-    const dt = Math.max(1, tNew - this.ts[oldest]);
+    const dt = Math.max(1, tNew - t0);
     this.vx = (this.xs[newest] - this.xs[oldest]) / dt;
     this.vy = (this.ys[newest] - this.ys[oldest]) / dt;
   }
@@ -213,6 +228,10 @@ export class PathFollow {
   /** 已达到的弧长 */
   reached = 0;
   private engaged = false;
+  /** 手指当前沿路径的位置（弧长），每次移动最多前进手指实际移动的距离 */
+  private cursor = 0;
+  private lx = 0;
+  private ly = 0;
   private readonly proj: Projection = { s: 0, dist: 0 };
 
   /**
@@ -236,15 +255,17 @@ export class PathFollow {
     return this.progress >= 1;
   }
 
-  /** 按下：只有在当前进度点附近按下才开始跟随；返回是否开始 */
+  /** 按下：只有在当前进度点附近按下才开始跟随；只记录起点，不前进。返回是否开始 */
   down(p: Vec2): boolean {
     projectOnPolyline(p, this.pts, this.proj);
     this.engaged = this.proj.dist <= this.tolerance && this.proj.s <= this.reached + this.maxJump;
-    if (this.engaged) this.advance(this.proj.s);
+    this.cursor = this.proj.s;
+    this.lx = p.x;
+    this.ly = p.y;
     return this.engaged;
   }
 
-  /** 移动：返回本次前进的弧长 */
+  /** 移动：返回本次前进的弧长（只有真正顺着路径移动才前进） */
   move(p: Vec2): number {
     if (!this.engaged) return 0;
     projectOnPolyline(p, this.pts, this.proj);
@@ -252,8 +273,17 @@ export class PathFollow {
       this.engaged = false;
       return 0;
     }
-    // 移动中不限制前进量：浏览器可能把多次 move 合并成一次，只要始终贴着路径就算数
-    return this.advance(this.proj.s);
+    // 单次前进量不超过手指实际移动的距离：浏览器合并的大步移动沿直线仍算数，
+    // 但不会因为投影跳到折返的远段而跳过中间的路径
+    const limit = Math.hypot(p.x - this.lx, p.y - this.ly) + 1;
+    this.lx = p.x;
+    this.ly = p.y;
+    const from = this.cursor;
+    this.cursor = Math.max(from - limit, Math.min(this.proj.s, from + limit));
+    if (this.cursor <= from || this.cursor <= this.reached) return 0;
+    const d = this.cursor - this.reached;
+    this.reached = Math.min(this.length, this.cursor);
+    return d;
   }
 
   up(): void {
@@ -262,13 +292,6 @@ export class PathFollow {
 
   get following(): boolean {
     return this.engaged;
-  }
-
-  private advance(s: number): number {
-    if (s <= this.reached) return 0;
-    const d = s - this.reached;
-    this.reached = Math.min(this.length, s);
-    return d;
   }
 }
 

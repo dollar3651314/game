@@ -220,3 +220,66 @@ describe('EraseMask 擦除遮罩', () => {
     expect(rects).toBe(11);
   });
 });
+
+describe('评审回归：按下后停顿再快划', () => {
+  // 按下 → 停顿 pause 毫秒 → 以 1.5 单位/毫秒向下快划，事件按帧率派发
+  for (const hz of [60, 120]) {
+    for (const pause of [0, 40, 60, 120]) {
+      it(`${hz}Hz、停顿 ${pause}ms 后快划仍判为快`, () => {
+        const frame = 1000 / hz;
+        const t = new SwipeTracker();
+        t.down({ x: 0, y: 0 }, 1000);
+        let now = 1000 + pause;
+        // 停顿期间手指不动，可能还会收到原地的 move
+        for (let k = frame; k < pause; k += frame) t.move({ x: 0, y: 0 }, 1000 + k);
+        let y = 0;
+        for (let i = 0; i < 6; i++) {
+          now += frame;
+          y += 1.5 * frame;
+          t.move({ x: 0, y }, now);
+          expect(t.vy).toBeGreaterThan(0.75);
+        }
+      });
+    }
+  }
+
+  it('慢慢拖（停顿后）仍判为慢', () => {
+    const t = new SwipeTracker();
+    t.down({ x: 0, y: 0 }, 0);
+    for (let i = 1; i <= 12; i++) t.move({ x: 0, y: i * 9 }, 60 + i * 45);
+    expect(t.vy).toBeLessThan(0.3);
+  });
+});
+
+describe('评审回归：PathFollow 只靠移动前进', () => {
+  const pts = [
+    { x: 300, y: 100 },
+    { x: 100, y: 100 },
+  ];
+
+  it('按下不前进；沿路径一路点按不前进', () => {
+    const f = new PathFollow(pts, 30, 60);
+    for (const x of [300, 270, 240, 210, 180, 150, 120, 100]) {
+      f.down({ x, y: 100 });
+      f.move({ x, y: 100 });
+      f.up();
+    }
+    expect(f.progress).toBe(0);
+  });
+
+  it('每次移动的前进量不超过手指实际移动距离（不能跳到折返的远段）', () => {
+    // U 形路径：两条平行段相距 40，弧长相距 240
+    const u = [
+      { x: 0, y: 0 },
+      { x: 100, y: 0 },
+      { x: 100, y: 40 },
+      { x: 0, y: 40 },
+    ];
+    const f = new PathFollow(u, 25, 30);
+    expect(f.down({ x: 0, y: 0 })).toBe(true);
+    f.move({ x: 10, y: 0 });
+    // 手指往下挪 40，投影跳到第三段的开头（弧长约 230）
+    f.move({ x: 10, y: 40 });
+    expect(f.reached).toBeLessThanOrEqual(10 + 40 + 1);
+  });
+});

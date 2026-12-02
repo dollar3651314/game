@@ -10,6 +10,9 @@ const LINES = ['说了别点！', '又点？这次也不行', '点是不行的',
 export const WAIT_MS = 5000;
 /** 按住这么久过关 */
 export const HOLD_MS = 2000;
+/** 「第二次」便利贴相对按钮中心的位置 */
+const TAG_DX = -132;
+const TAG_DY = 126;
 
 /** 第 10 关：这次也千万别点——等待被识破，点会被吐槽，按住 2 秒才过 */
 class DontPress2Level extends Level {
@@ -59,11 +62,17 @@ class DontPress2Level extends Level {
 
   override draw(g: G): void {
     fillBounds(g, this.host.bounds, C.card);
-    // 系列标签
-    roundRectPath(g, 292, 18, 92, 34, 17);
-    paint(g, C.ink, null);
-    text(g, '第二次', 338, 36, { size: 17, color: C.bg });
     const { x, y } = this.center;
+    // 系列标签：歪贴在按钮左下方的便利贴（不放右上角，避免像广告的关闭/跳过按钮）
+    g.save();
+    g.translate(x + TAG_DX, y + TAG_DY);
+    g.rotate(-0.14);
+    roundRectPath(g, -46, -20, 92, 40, 4);
+    paint(g, '#fff3a0', C.ink, 3);
+    g.fillStyle = 'rgba(255,255,255,0.7)';
+    g.fillRect(-16, -26, 32, 12);
+    text(g, '第二次', 0, 1, { size: 18 });
+    g.restore();
     const r = 116 * (1 + Math.sin(this.t / 300) * 0.02);
     const k = Math.min(1, this.holdMs / HOLD_MS);
     drawBigButton(g, x, y, r, '别点我', this.holding ? 6 + k * 3 : 0, this.shake.offset());
@@ -101,7 +110,8 @@ class DontPress2Level extends Level {
   }
 
   override debugTargets(): Record<string, Vec2> {
-    return { button: { ...this.center } };
+    const c = this.center;
+    return { button: { ...c }, tag: { x: c.x + TAG_DX, y: c.y + TAG_DY } };
   }
 
   override debugState(): Record<string, unknown> {

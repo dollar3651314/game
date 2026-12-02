@@ -71,6 +71,13 @@ export class EraseMask {
     return n / c.length;
   }
 
+  /** 是否每一格都完全覆盖（雾气完全回来了） */
+  isFull(): boolean {
+    const c = this.cells;
+    for (let i = 0; i < c.length; i++) if (c[i] < 255) return false;
+    return true;
+  }
+
   fill(v = 255): void {
     this.cells.fill(v);
   }

@@ -36,7 +36,8 @@ class FoggyMirrorLevel extends Level {
       return;
     }
     this.idleMs += dt;
-    if (this.idleMs < FOG_BACK_MS || this.ratio <= 0) {
+    // 一直长到每一格都完全盖满（不能停在半透明）
+    if (this.idleMs < FOG_BACK_MS || this.mask.isFull()) {
       this.regrowing = false;
       return;
     }
@@ -96,7 +97,7 @@ class FoggyMirrorLevel extends Level {
     g.fillStyle = '#cfe7f5';
     g.fillRect(MIRROR.x, MIRROR.y, MIRROR.w, MIRROR.h);
     // 肩膀（穿着 T 恤）
-    roundRectPath(g, 110, 250, 140, 90, 40);
+    roundRectPath(g, 104, 214, 152, 130, 46);
     paint(g, C.blue);
     drawHead(g, 180, 170, 2.2, { mood: 'happy', hair: '#3b2a20' });
     // 嘴边的牙膏泡沫
@@ -173,7 +174,13 @@ class FoggyMirrorLevel extends Level {
   }
 
   override debugState(): Record<string, unknown> {
-    return { fan: this.fan, ratio: this.ratio, fogBacks: this.fogBacks, regrowing: this.regrowing };
+    return {
+      fan: this.fan,
+      ratio: this.ratio,
+      fogBacks: this.fogBacks,
+      regrowing: this.regrowing,
+      fogFull: this.mask.isFull(),
+    };
   }
 }
 

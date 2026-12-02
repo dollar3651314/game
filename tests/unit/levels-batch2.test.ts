@@ -358,3 +358,47 @@ describe.each<Shape>(['normal', 'tall', 'wide'])('第 8–20 关通关（%s）',
     expect(h.out.won).toContain('四步');
   });
 });
+
+describe('评审回归', () => {
+  it('17 牙膏：沿管子一路点按不会过关', () => {
+    const h = play('toothpaste');
+    for (const x of [270, 205, 140, 112]) h.tap({ x, y: 170 });
+    h.tick(700);
+    expect(h.s().progress).toBe(0);
+    expect(h.out.won).toBeNull();
+  });
+
+  it('15 奶茶：按下停顿 60ms 再快划能插进去', () => {
+    const h = play('milk-tea');
+    const a = h.t('straw');
+    h.level.pointerDown(a);
+    h.tick(60);
+    for (let i = 1; i <= 8; i++) {
+      h.tick(16);
+      h.level.pointerMove({ x: a.x, y: a.y + i * 24 });
+      if (h.s().inside || h.s().bent) break;
+    }
+    expect(h.s().inside).toBe(true);
+  });
+
+  it('19 镜子：雾气回来要完全盖满，而不是停在半透明', () => {
+    const h = play('foggy-mirror');
+    const tl = h.t('mirrorTL');
+    const br = h.t('mirrorBR');
+    h.level.pointerDown(tl);
+    for (let row = 0; row <= 9; row++) {
+      const y = tl.y + ((br.y - tl.y) * row) / 9;
+      h.level.pointerMove({ x: row % 2 ? tl.x : br.x, y });
+      h.level.pointerMove({ x: row % 2 ? br.x : tl.x, y });
+    }
+    h.level.pointerUp(br);
+    h.tick(FOG_BACK_MS + 3000);
+    expect(h.s().fogFull).toBe(true);
+  });
+
+  it('10 「第二次」标签不放在右上角（避免像广告的关闭/跳过按钮）', () => {
+    const h = play('dont-press-2');
+    const tag = h.t('tag');
+    expect(tag.x < 200 || tag.y > 120).toBe(true);
+  });
+});
