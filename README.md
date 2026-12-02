@@ -1,6 +1,6 @@
-# 这关有坑
+# 别按常理来
 
-抖音小游戏「这关有坑」：一本正经的题，不正经的答案。反套路脑洞解谜，每关一个画面、一次动手操作。
+抖音小游戏「别按常理来」：一本正经的题，不正经的答案。反套路脑洞解谜，每关一个画面、一次动手操作。
 变现只用激励视频（看视频拿提示）和插屏广告，无内购。
 
 - 技术栈：TypeScript + Canvas 2D + 自研极简场景/关卡框架，esbuild 打包成单个 `game.js`
@@ -28,7 +28,7 @@ npm run lint         # 类型检查 + 平台隔离约定检查
 
 1. `npm run build`，产物在 `dist/douyin/`：`game.js`、`game.json`、`project.config.json`
 2. 打开「抖音开发者工具」→ 小游戏 → 导入项目 → 选择 `dist/douyin` 目录
-3. AppID：在工具里填写，或见下文「需要填写的配置」
+3. AppID 已写在 `project.config.json`（见下文「需要填写的配置」），导入时工具会自动带出
 4. 模拟器预览后，务必用「真机预览」测一遍触摸与广告
 
 > 每次改代码后重新 `npm run build`，开发者工具会自动刷新（或手动点编译）。
@@ -37,7 +37,7 @@ npm run lint         # 类型检查 + 平台隔离约定检查
 
 | 内容 | 位置 | 说明 |
 | --- | --- | --- |
-| 小游戏 AppID | `platform/douyin/project.config.json` 的 `appid` | 当前是占位符 `YOUR_DOUYIN_APPID`。也可以不改文件，构建时 `DOUYIN_APPID=tt123... npm run build` |
+| 小游戏 AppID | `platform/douyin/project.config.json` 的 `appid` | 已填正式 AppID `tt590f2fb2c77c62cd02`（不是密钥）。临时换成其他 AppID 不用改文件：构建时 `DOUYIN_APPID=tt123... npm run build` |
 | 激励视频广告位 ID | `src/config.ts` → `CONFIG.ads.rewardedVideoAdUnitId` | 开放平台开通流量主后创建；为空时「提示」直接免费给 |
 | 插屏广告位 ID | `src/config.ts` → `CONFIG.ads.interstitialAdUnitId` | 为空时不弹插屏 |
 | 著作权登记号 | `src/config.ts` → `CONFIG.copyright.registrationNo` | 软著下证后填写，显示在开始页「健康游戏忠告」下方；为空显示「（待登记）」 |

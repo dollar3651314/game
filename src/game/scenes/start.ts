@@ -41,7 +41,8 @@ export class StartScene implements Scene {
   draw(g: G): void {
     const c = this.col;
     const titleY = c.y + Math.min(140, c.h * 0.17);
-    const size = Math.min(72, c.w / 4.6);
+    // 按标题字数定字号（含描边留白），换名后不会溢出屏幕
+    const size = Math.min(72, c.w / (CONFIG.title.length + 0.8));
     drawTitle(g, CONFIG.title, c.x + c.w / 2, titleY, size);
     text(g, '一本正经的题，不正经的答案', c.x + c.w / 2, titleY + size * 0.95, { size: 16, weight: 'normal' });
 

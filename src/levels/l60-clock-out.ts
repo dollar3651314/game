@@ -17,7 +17,7 @@ const SAVE = rect(160, 214, 52, 20);
 /** 17:59 → 18:00 要多久 */
 export const CLOCK_MS = 6000;
 const FLEE_R = 40;
-const CREDITS = ['这关有坑 · 全 60 关', '谢谢你一路玩到这里', '下班快乐，周末见！'];
+const CREDITS = ['别按常理来 · 全 60 关', '谢谢你一路玩到这里', '下班快乐，周末见！'];
 
 /** 第 60 关（大结局）：下班！——保存再合电脑、把大象请回冰箱、18:00 开门下班 */
 class ClockOutLevel extends Level {
