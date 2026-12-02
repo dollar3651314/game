@@ -6,9 +6,12 @@ import { drawCheck, drawLock, drawTitle } from '../art';
 import type { Game } from '../game';
 import { column, type Scene } from '../scene';
 
-/** 关卡多于 16 时改 5 列，保证 20 关在矮屏上也放得下 */
-/** 网格下方留给「已通关 / 更多关卡」文字的高度 */
+/** 网格下方留给「已通关 / 翻页」的高度 */
 const FOOTER_H = 44;
+const PAGER_H = 54;
+/** 每页最多 20 关（5 列 × 4 行），关卡多了分页，保证矮屏上格子也够大 */
+export const PAGE_SIZE = 20;
+/** 关卡多于 16 时改 5 列 */
 const colsFor = (n: number): number => (n > 16 ? 5 : 4);
 
 /** 选关页：已解锁可进，已通关打勾 */
@@ -16,31 +19,67 @@ export class LevelSelectScene implements Scene {
   private col: Rect = rect(0, 0, 0, 0);
   private cells: Rect[] = [];
   private back = new Button(rect(0, 0, 0, 0), '返回', { fontSize: 17 });
-  private ui = new ButtonGroup([this.back]);
+  private prev = new Button(rect(0, 0, 0, 0), '上一页', { fontSize: 15 });
+  private next = new Button(rect(0, 0, 0, 0), '下一页', { fontSize: 15 });
+  private ui = new ButtonGroup([this.back, this.prev, this.next]);
+  private page = 0;
+  private pages = 1;
+  private countLabel = '';
+  private pageLabel = '';
   private downCell = -1;
   /** 矮屏紧凑布局 */
   private compact = false;
 
-  constructor(private readonly game: Game) {}
+  constructor(private readonly game: Game) {
+    const n = game.levels.length;
+    this.pages = Math.max(1, Math.ceil(n / PAGE_SIZE));
+    // 默认翻到当前关所在的那一页
+    this.page = Math.min(this.pages - 1, Math.floor(game.progress.current / PAGE_SIZE));
+  }
+
+  private get first(): number {
+    return this.page * PAGE_SIZE;
+  }
 
   layout(vp: Viewport): void {
     this.col = column(vp);
     const c = this.col;
     this.back.rect = rect(c.x, c.y, 76, 44);
     const gap = 12;
-    const n = this.game.levels.length;
-    const cols = colsFor(n);
-    const rows = Math.ceil(n / cols);
+    const total = this.game.levels.length;
+    const n = Math.min(PAGE_SIZE, total - this.first);
+    const cols = colsFor(Math.min(total, PAGE_SIZE));
+    const rows = Math.ceil(Math.min(total, PAGE_SIZE) / cols);
+    const footer = this.pages > 1 ? PAGER_H + FOOTER_H : FOOTER_H;
     const fit = (top: number) =>
-      Math.min((c.w - gap * (cols - 1)) / cols, (c.y + c.h - top - FOOTER_H - gap * (rows - 1)) / rows);
+      Math.min((c.w - gap * (cols - 1)) / cols, (c.y + c.h - top - footer - gap * (rows - 1)) / rows);
     // 屏幕矮（或顶部安全区大）时标题收紧，格子再按剩余高度缩小，保证整页放得下
     this.compact = fit(c.y + 130) < (c.w - gap * (cols - 1)) / cols;
     const top = c.y + (this.compact ? 104 : 130);
     const size = fit(top);
     const left = c.x + (c.w - (size * cols + gap * (cols - 1))) / 2;
-    this.cells = this.game.levels.map((_, i) =>
-      rect(left + (i % cols) * (size + gap), top + Math.floor(i / cols) * (size + gap), size, size),
-    );
+    this.cells = [];
+    for (let i = 0; i < n; i++) {
+      this.cells.push(rect(left + (i % cols) * (size + gap), top + Math.floor(i / cols) * (size + gap), size, size));
+    }
+    // 翻页按钮放在网格下方
+    const gridBottom = top + rows * size + (rows - 1) * gap;
+    const by = Math.min(gridBottom + 14, c.y + c.h - footer + 6);
+    this.prev.rect = rect(c.x, by, 96, 40);
+    this.next.rect = rect(c.x + c.w - 96, by, 96, 40);
+    this.prev.visible = this.pages > 1;
+    this.next.visible = this.pages > 1;
+    this.prev.enabled = this.page > 0;
+    this.next.enabled = this.page < this.pages - 1;
+    this.countLabel = `已通关 ${this.game.progress.clearedCount} / ${total}`;
+    this.pageLabel = `第 ${this.page + 1} 页 / 共 ${this.pages} 页`;
+    this.vp = vp;
+  }
+  private vp!: Viewport;
+
+  private turn(d: number): void {
+    this.page = Math.max(0, Math.min(this.pages - 1, this.page + d));
+    this.layout(this.vp);
   }
 
   update(dt: number): void {
@@ -52,9 +91,10 @@ export class LevelSelectScene implements Scene {
     this.ui.draw(g);
     drawTitle(g, '选关', c.x + c.w / 2, c.y + (this.compact ? 74 : 82), this.compact ? 34 : 40);
     const p = this.game.progress;
-    this.cells.forEach((r, i) => {
+    this.cells.forEach((r, k) => {
+      const i = this.first + k;
       const open = p.isUnlocked(i);
-      const sink = i === this.downCell ? 3 : 0;
+      const sink = k === this.downCell ? 3 : 0;
       roundRectPath(g, r.x, r.y + 4, r.w, r.h, 16);
       paint(g, C.ink, null);
       roundRectPath(g, r.x, r.y + sink, r.w, r.h, 16);
@@ -69,15 +109,19 @@ export class LevelSelectScene implements Scene {
     });
     const last = this.cells[this.cells.length - 1];
     if (last) {
-      // 底部文字：放不下第二行就不画「更多关卡制作中…」
-      const below = last.y + last.h;
+      // 底部文字：有翻页按钮时放在两个按钮中间；放不下第二行就不画「更多关卡制作中…」
       const bottom = c.y + c.h;
+      const paged = this.pages > 1;
+      const below = paged ? this.prev.rect.y + 20 - 36 : last.y + last.h;
       const countY = Math.min(below + 36, bottom - 12);
-      text(g, `已通关 ${p.clearedCount} / ${this.game.levels.length}`, c.x + c.w / 2, countY, {
-        size: 16,
-        weight: 'normal',
-      });
-      if (countY + 26 <= bottom - 8) {
+      text(g, this.countLabel, c.x + c.w / 2, countY, { size: paged ? 14 : 16, weight: 'normal' });
+      if (paged) {
+        text(g, this.pageLabel, c.x + c.w / 2, countY + 20, {
+          size: 12,
+          weight: 'normal',
+          color: '#6b5a00',
+        });
+      } else if (countY + 26 <= bottom - 8) {
         text(g, '更多关卡制作中…', c.x + c.w / 2, countY + 26, { size: 14, weight: 'normal', color: '#6b5a00' });
       }
     }
@@ -102,20 +146,32 @@ export class LevelSelectScene implements Scene {
   }
 
   pointerUp(p: Vec2): void {
-    if (this.ui.pointerUp(p) === this.back) {
+    const b = this.ui.pointerUp(p);
+    if (b === this.back) {
       this.game.goStart();
       return;
     }
-    const i = this.cellAt(p);
+    if (b === this.prev) return this.turn(-1);
+    if (b === this.next) return this.turn(1);
+    const k = this.cellAt(p);
     const down = this.downCell;
     this.downCell = -1;
-    if (i < 0 || i !== down) return;
+    if (k < 0 || k !== down) return;
+    const i = this.first + k;
     if (this.game.progress.isUnlocked(i)) this.game.goPlay(i);
+  }
+
+  debugState(): Record<string, unknown> {
+    return { page: this.page, pages: this.pages };
   }
 
   debugPoints(): Record<string, Vec2> {
     const pts: Record<string, Vec2> = { back: rectCenter(this.back.rect) };
-    this.cells.forEach((r, i) => (pts[`level:${i + 1}`] = rectCenter(r)));
+    this.cells.forEach((r, k) => (pts[`level:${this.first + k + 1}`] = rectCenter(r)));
+    if (this.pages > 1) {
+      if (this.page > 0) pts.prevPage = rectCenter(this.prev.rect);
+      if (this.page < this.pages - 1) pts.nextPage = rectCenter(this.next.rect);
+    }
     return pts;
   }
 }

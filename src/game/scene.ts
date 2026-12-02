@@ -1,6 +1,6 @@
 import type { G } from '../core/draw';
 import type { Rect, Vec2 } from '../core/geom';
-import type { Viewport } from '../platform/types';
+import type { PointerInput, Viewport } from '../platform/types';
 
 export interface Scene {
   /** 屏幕尺寸变化或进入场景时调用 */
@@ -12,6 +12,10 @@ export interface Scene {
   pointerUp(p: Vec2): void;
   /** 触摸被系统取消（切后台、来电等）：清理按下/拖动状态，不触发点击 */
   pointerCancel(): void;
+  /** 多点触控（可选）：每根手指的原始事件，坐标为逻辑像素 */
+  touch?(e: PointerInput): void;
+  /** 取消全部触点（切后台等） */
+  touchCancel?(): void;
   /** 测试用：可点击元素的屏幕坐标（逻辑像素） */
   debugPoints?(): Record<string, Vec2>;
   debugState?(): Record<string, unknown>;

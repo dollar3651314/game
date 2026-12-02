@@ -59,6 +59,8 @@ export class Game {
     this.platform.onPointer((e) => {
       if (this.ads.busy) return;
       const p: Vec2 = { x: e.x, y: e.y };
+      // 多点触控：声明了 multiTouch 的关卡额外收到每根手指的事件（带 id）；单指流程照常（按钮等）
+      this.scene.touch?.(e);
       if (e.phase === 'down') {
         if (this.pointerId !== null) return; // 只处理单指
         this.pointerId = e.id;
@@ -100,6 +102,7 @@ export class Game {
 
   /** 取消当前触摸（不算点击） */
   cancelPointer(): void {
+    this.scene.touchCancel?.();
     if (this.pointerId === null) return;
     this.pointerId = null;
     this.scene.pointerCancel();

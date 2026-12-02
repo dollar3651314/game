@@ -67,6 +67,12 @@ export abstract class Level {
   /** 在设计坐标（400x400）里绘制；画布已经平移缩放好（裁剪在舞台内） */
   abstract draw(g: G): void;
 
+  /**
+   * 多点触控（只对 LevelDef.multiTouch 的关卡调用）：每根手指的事件，p 为设计坐标。
+   * 单指的 pointerDown/Move/Up 仍会照常调用，关卡二选一处理即可。
+   */
+  touch(_phase: 'down' | 'move' | 'up' | 'cancel', _id: number, _p: Vec2): void {}
+
   /** 不裁剪的浮层（设计坐标），只对 titleInteractive 的关卡调用：画题目栏、被拖出舞台的东西 */
   drawOverlay(_g: G): void {}
 
@@ -125,5 +131,7 @@ export interface LevelDef {
    * 题目区域的指针事件也交给关卡（坐标同样是设计坐标）。默认关闭，普通关卡不受影响。
    */
   titleInteractive?: boolean;
+  /** 需要多点触控（如双指托起）：框架把每根手指的事件转发给 Level.touch() */
+  multiTouch?: boolean;
   create(host: LevelHost): Level;
 }

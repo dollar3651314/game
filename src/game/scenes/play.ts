@@ -15,10 +15,13 @@ import { Timers } from '../../core/timers';
 import { Ease, Tweens } from '../../core/tween';
 import { Button, ButtonGroup, Toast } from '../../core/ui';
 import { STAGE, type Level, type LevelDef, type LevelHost } from '../../levels/level';
-import type { Viewport } from '../../platform/types';
+import type { PointerInput, Viewport } from '../../platform/types';
 import { drawAdIcon } from '../art';
 import type { Game } from '../game';
 import { column, type Scene } from '../scene';
+
+const CONFETTI_N = 36;
+const CONFETTI_COLORS = [C.bg, C.white, C.green, C.blue, '#9b6bff'];
 
 /** 每局会话里已经解锁过提示的关卡（看过一次广告，本次启动内再点免费） */
 const hintUnlocked = new Set<string>();
@@ -50,6 +53,8 @@ export class PlayScene implements Scene {
   private failed = false;
   private levelHasPointer = false;
   private hintsShown = 0;
+  /** 过关后经过的时间（彩带动画用） */
+  private winT = 0;
 
   constructor(
     private readonly game: Game,
@@ -137,6 +142,7 @@ export class PlayScene implements Scene {
     this.won = null;
     this.failed = false;
     this.levelHasPointer = false;
+    this.touches.clear();
     this.level = this.def.create(this.host());
     this.level.setup();
   }
@@ -144,6 +150,7 @@ export class PlayScene implements Scene {
   private onWin(msg: string): void {
     if (this.won) return;
     this.won = { msg, pop: 0 };
+    this.winT = 0;
     this.tweens.to(this.won, { pop: 1 }, 380, Ease.outBack);
     this.game.progress.markCleared(this.index);
     this.game.ads.recordWin();
@@ -189,6 +196,7 @@ export class PlayScene implements Scene {
     this.toast.update(dt);
     this.hud.update(dt);
     this.winUi.update(dt);
+    if (this.won) this.winT += dt;
     this.level.tick(dt);
   }
 
@@ -266,10 +274,11 @@ export class PlayScene implements Scene {
     const k = this.won ? this.won.pop : 1;
     g.save();
     g.globalAlpha = Math.min(1, k * 1.5);
-    g.fillStyle = 'rgba(47,124,246,0.94)';
+    g.fillStyle = this.isLast ? 'rgba(255,79,123,0.94)' : 'rgba(47,124,246,0.94)';
     g.fillRect(s.x, s.y, s.w, s.h);
     g.restore();
     const cx = s.x + s.w / 2;
+    if (this.isLast) this.drawConfetti(g);
     const titleY = s.y + s.h * 0.3;
     g.save();
     g.translate(cx, titleY);
@@ -282,11 +291,27 @@ export class PlayScene implements Scene {
     });
     g.restore();
     const msg = this.isLast
-      ? `${this.game.levels.length} 关全过，你的脑回路够弯。分享给朋友，看他能撑到第几关。`
+      ? `${this.game.levels.length} 关全部通关！谢谢你一路玩到这里，你的脑回路够弯。分享给朋友，看他能撑到第几关。`
       : (this.won?.msg ?? '');
     const lines = this.game.wrap(msg, Math.min(300, s.w - 48), 17, 'normal');
     lines.forEach((l, i) => text(g, l, cx, titleY + 56 + i * 26, { size: 17, weight: 'normal', color: C.white }));
     this.winUi.draw(g);
+  }
+
+  /** 全部通关的彩带：从舞台上方飘落（不分配新对象） */
+  private drawConfetti(g: G): void {
+    const s = this.stage;
+    const t = this.winT;
+    for (let i = 0; i < CONFETTI_N; i++) {
+      const x = s.x + ((((i * 53 + Math.sin(t / 400 + i) * 20) % s.w) + s.w) % s.w);
+      const y = s.y + ((i * 41 + t * (0.06 + (i % 5) * 0.012)) % (s.h + 20)) - 10;
+      g.save();
+      g.translate(x, y);
+      g.rotate(t / 300 + i);
+      g.fillStyle = CONFETTI_COLORS[i % CONFETTI_COLORS.length];
+      g.fillRect(-5, -3, 10, 6);
+      g.restore();
+    }
   }
 
   // ---------------- 输入 ----------------
@@ -301,6 +326,25 @@ export class PlayScene implements Scene {
     if (!inTitle && !pointInRect(p, this.stage)) return;
     this.levelHasPointer = true;
     this.level.pointerDown(toDesign(this.fit, p));
+  }
+
+  /** 多点触控：只对 multiTouch 关卡转发；按下必须落在舞台内 */
+  private touches = new Set<number>();
+
+  touch(e: PointerInput): void {
+    if (!this.def.multiTouch) return;
+    if (e.phase === 'down') {
+      if (this.won || this.failed || this.level.finished || !pointInRect(e, this.stage)) return;
+      this.touches.add(e.id);
+    } else if (!this.touches.has(e.id)) return;
+    if (e.phase === 'up' || e.phase === 'cancel') this.touches.delete(e.id);
+    if (this.level.finished && e.phase !== 'up' && e.phase !== 'cancel') return;
+    this.level.touch(e.phase, e.id, toDesign(this.fit, e));
+  }
+
+  touchCancel(): void {
+    for (const id of this.touches) this.level.touch('cancel', id, { x: 0, y: 0 });
+    this.touches.clear();
   }
 
   pointerCancel(): void {

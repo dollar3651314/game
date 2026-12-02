@@ -567,9 +567,127 @@ async function playLevels41to50(page: Page): Promise<void> {
   await expectWon(page);
 }
 
+async function playLevels51to60(page: Page): Promise<void> {
+  // 51 结账：最短那队卡纸，点自助结账机
+  await tap(page, 't:short');
+  await expect.poll(async () => (await state(page)).toast).toContain('卡纸');
+  await tap(page, 't:kiosk');
+  await expectWon(page);
+  await nextLevel(page, 51);
+
+  // 52 座位：先坐下，老人走到面前后起身让座
+  await tap(page, 't:seat');
+  await expect.poll(() => st(page, 'seated')).toBe(true);
+  await expect.poll(() => st(page, 'arrived'), { timeout: 10_000 }).toBe(true);
+  await tap(page, 't:me');
+  await expectWon(page);
+  await nextLevel(page, 52);
+
+  // 53 起床：打开远处的取暖器
+  await tap(page, 't:clock');
+  await expect.poll(() => st(page, 'snoozes')).toBe(1);
+  await tap(page, 't:heater');
+  await expect.poll(() => st(page, 'on')).toBe(true);
+  await expectWon(page);
+  await nextLevel(page, 53);
+
+  // 54 青蛙：放桶，连点辘轳
+  await tap(page, 't:bucket');
+  await expect.poll(() => st(page, 'frogIn')).toBe(true);
+  for (let i = 0; i < 8; i++) await tap(page, 't:crank');
+  await expectWon(page);
+  await nextLevel(page, 54);
+
+  // 55 西瓜：掀桌布见狗，十字两刀
+  await tap(page, 't:tail');
+  await expect.poll(() => st(page, 'dog')).toBe(true);
+  await drag(page, 't:hL', 't:hR');
+  await expect.poll(() => st(page, 'cuts')).toBe(1);
+  await drag(page, 't:vT', 't:vB');
+  await expectWon(page);
+  await nextLevel(page, 55);
+
+  // 56 和好：带伞的人拖到另一个人身边
+  await drag(page, 't:a', 't:nearB');
+  await expectWon(page);
+  await nextLevel(page, 56);
+
+  // 57 抱猫：两根手指（CDP 触摸事件）一前一后往上托
+  const a = await point(page, 't:catFront');
+  const b = await point(page, 't:catBack');
+  const a2 = await point(page, 't:catFrontUp');
+  const b2 = await point(page, 't:catBackUp');
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [
+      { x: a.x, y: a.y, id: 1 },
+      { x: b.x, y: b.y, id: 2 },
+    ],
+  });
+  for (let i = 1; i <= 8; i++) {
+    const k = i / 8;
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [
+        { x: a.x, y: a.y + (a2.y - a.y) * k, id: 1 },
+        { x: b.x, y: b.y + (b2.y - b.y) * k, id: 2 },
+      ],
+    });
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect.poll(() => st(page, 'lifted')).toBe(true);
+  await expectWon(page);
+  await nextLevel(page, 57);
+
+  // 58 蛋炒饭：按住点火 → 油 → 蛋 → 冰箱隔夜饭 → 关火
+  const knob = await point(page, 't:knob');
+  await page.mouse.move(knob.x, knob.y);
+  await page.mouse.down();
+  await expect.poll(() => st(page, 'flame')).toBe(true);
+  await page.mouse.up();
+  await drag(page, 't:oil', 't:pan');
+  await expect.poll(() => st(page, 'oil')).toBe(true);
+  await drag(page, 't:egg', 't:pan');
+  await expect.poll(() => st(page, 'egg')).toBe(true);
+  await tap(page, 't:fridge');
+  await expect.poll(() => st(page, 'fridge')).toBe(true);
+  await page.waitForTimeout(350);
+  await drag(page, 't:leftover', 't:pan');
+  await expect.poll(() => st(page, 'done')).toBe(true);
+  await tap(page, 't:knob');
+  await expectWon(page);
+  await nextLevel(page, 58);
+
+  // 59 拆快递：掀脚垫拿钥匙，沿胶带缝划开两层
+  await drag(page, 't:mat', 't:matAway');
+  await expect.poll(() => st(page, 'matMoved')).toBe(true);
+  await tap(page, 't:key');
+  await expect.poll(() => st(page, 'hasKey')).toBe(true);
+  await drag(page, 't:seamFrom', 't:seamTo');
+  await expect.poll(() => st(page, 'layer')).toBe(1);
+  await drag(page, 't:seamFrom', 't:seamTo');
+  await expectWon(page);
+  await nextLevel(page, 59);
+
+  // 60 下班：保存再合电脑、大象回冰箱、18:00 点门
+  await tap(page, 't:save');
+  await expect.poll(() => st(page, 'saved')).toBe(true);
+  await drag(page, 't:lid', 't:lidDown');
+  await expect.poll(() => st(page, 'closed')).toBe(true);
+  await tap(page, 't:fridge');
+  await expect.poll(() => st(page, 'fridgeOpen')).toBe(true);
+  await page.waitForTimeout(350);
+  await drag(page, 't:elephant', 't:fridgeIn');
+  await expect.poll(() => st(page, 'eleIn')).toBe(true);
+  await expect.poll(() => st(page, 'six'), { timeout: 10_000 }).toBe(true);
+  await tap(page, 't:door');
+  await expectWon(page);
+}
+
 async function playAll(page: Page): Promise<void> {
-  // 50 关一路通关要两三分钟，单独放宽超时
-  test.setTimeout(300_000);
+  // 60 关一路通关要两三分钟，单独放宽超时
+  test.setTimeout(360_000);
   await open(page, '?adms=300');
   await tap(page, 'start');
   await expect.poll(async () => (await state(page)).level).toBe(0);
@@ -581,13 +699,15 @@ async function playAll(page: Page): Promise<void> {
   await playLevels31to40(page);
   await nextLevel(page, 40);
   await playLevels41to50(page);
-  await expect.poll(async () => (await state(page)).unlocked).toBe(49);
+  await nextLevel(page, 50);
+  await playLevels51to60(page);
+  await expect.poll(async () => (await state(page)).unlocked).toBe(59);
   // 最后一关有分享按钮
   await point(page, 'share');
   expect((page as any).__errors).toEqual([]);
 }
 
-test('从开始页一路通关全部 50 关', async ({ page }) => {
+test('从开始页一路通关全部 60 关', async ({ page }) => {
   await playAll(page);
 });
 
@@ -597,7 +717,7 @@ for (const vp of [
 ]) {
   test.describe(`屏幕 ${vp.width}x${vp.height}`, () => {
     test.use({ viewport: vp });
-    test(`${vp.width}x${vp.height} 一路通关全部 50 关`, async ({ page }) => {
+    test(`${vp.width}x${vp.height} 一路通关全部 60 关`, async ({ page }) => {
       await playAll(page);
     });
   });
