@@ -240,3 +240,49 @@ describe.each<Shape>(['normal', 'tall', 'wide'])('第 21–30 关通关（%s）'
     expect(h.out.won).toBe('原来是你自己！');
   });
 });
+
+describe('评审回归', () => {
+  for (const shape of ['normal', 'wide'] as Shape[]) {
+    it(`30 蛋糕：矮屏（${shape}）点狗左侧、室友腿、奶油脚印、盘子边不会直接过关`, () => {
+      const h = play('cake', shape);
+      for (const p of [
+        { x: 290, y: 350 },
+        { x: 296, y: 290 },
+        { x: 190, y: 270 },
+        { x: 200, y: 300 },
+        { x: 186, y: 206 },
+        { x: 250, y: 330 },
+      ]) {
+        h.tap(p);
+        expect(h.s().found).toBe(false);
+      }
+      h.tick(1500);
+      expect(h.out.won).toBeNull();
+      h.tap('hand');
+      expect(h.s().found).toBe(true);
+    });
+  }
+
+  it('28 相亲：手机挪 3 个单位不算收进盒子', () => {
+    const h = play('blind-date');
+    const p = h.t('phoneL');
+    h.drag(p, { x: p.x + 3, y: p.y + 2 }, 2);
+    h.tick(300);
+    expect(h.s().stored).toBe(0);
+    const r = h.t('phoneR');
+    h.drag(r, { x: r.x - 3, y: r.y + 3 }, 2);
+    h.tick(300);
+    expect(h.s().stored).toBe(0);
+  });
+
+  it('26 贴膜：膜掀起时拖着刮卡来回刮，「先把膜放下来」每次拖动只提示一次', () => {
+    const h = play('screen-film');
+    h.drag('corner', 'cornerTo');
+    const n = h.out.toasts.length;
+    const top = h.t('scrapeTop');
+    h.level.pointerDown(h.t('card'));
+    for (let i = 0; i < 10; i++) h.level.pointerMove({ x: top.x, y: top.y + i * 15 });
+    h.level.pointerUp({ x: top.x, y: top.y + 150 });
+    expect(h.out.toasts.slice(n).filter((m) => m.includes('先把膜放下来')).length).toBe(1);
+  });
+});

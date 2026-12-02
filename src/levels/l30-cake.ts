@@ -19,6 +19,10 @@ const SAY: Record<Who, { text: string; x: number; y: number; w: number; tx: numb
 /** 「你」的手离可见区域底边的距离 */
 const HAND_UP = 46;
 const BUBBLE_MS = 2200;
+const HAND_X = 236;
+/** 拳头中心离可见区域底边的距离 */
+const FIST_UP = HAND_UP - 22;
+const FORK_LEN = 122;
 
 /** 第 30 关（高光）：谁偷吃了蛋糕？——顺着奶油脚印往下看，是屏幕前的你 */
 class CakeLevel extends Level {
@@ -133,7 +137,7 @@ class CakeLevel extends Level {
       }
     }
     // 屏幕最下方：拿着叉子的「你」的手
-    this.drawHand(g, 236, bottom + 22 - HAND_UP - this.reveal.k * 70);
+    this.drawHand(g, HAND_X, bottom - FIST_UP - this.reveal.k * 70);
     if (this.say) {
       const s = SAY[this.say];
       drawBubble(g, s.x, s.y, s.w, 34, s.tx, s.ty);
@@ -210,8 +214,11 @@ class CakeLevel extends Level {
 
   override pointerDown(p: Vec2): void {
     if (this.found) return;
-    const bottom = this.bottom;
-    if (pointInRect(p, rect(176, bottom - HAND_UP - 110, 110, HAND_UP + 110))) {
+    // 先判嫌疑对象，再判手：手的判定区只覆盖画出来的拳头和叉子
+    if (pointInCircle(p, CAT.x, CAT.y - 30, 44)) return this.ask('cat');
+    if (pointInRect(p, rect(DOG.x - 60, DOG.y - 80, 100, 84))) return this.ask('dog');
+    if (pointInRect(p, rect(MATE.x - 40, 160, 90, 110))) return this.ask('mate');
+    if (this.hitHand(p)) {
       this.found = true;
       this.say = null;
       this.host.vibrate();
@@ -219,10 +226,21 @@ class CakeLevel extends Level {
       this.timers.after(1300, () => this.win('原来是你自己！'));
       return;
     }
-    if (pointInCircle(p, CAT.x, CAT.y - 30, 44)) return this.ask('cat');
-    if (pointInRect(p, rect(DOG.x - 60, DOG.y - 80, 100, 84))) return this.ask('dog');
-    if (pointInRect(p, rect(MATE.x - 40, 160, 90, 110))) return this.ask('mate');
     if (pointInCircle(p, PLATE.x, PLATE.y, 44)) return this.ask('plate');
+  }
+
+  /** 拳头（圆）+ 叉子（线段附近）——与 drawHand 的几何一致 */
+  private hitHand(p: Vec2): boolean {
+    const fx = HAND_X;
+    const fy = this.bottom - FIST_UP;
+    if (pointInCircle(p, fx, fy, 30)) return true;
+    // 叉子：从拳头沿 -0.18 弧度方向向上 122
+    const tx = fx + Math.sin(-0.18) * FORK_LEN;
+    const ty = fy - Math.cos(-0.18) * FORK_LEN;
+    const ex = tx - fx;
+    const ey = ty - fy;
+    const k = Math.max(0, Math.min(1, ((p.x - fx) * ex + (p.y - fy) * ey) / (ex * ex + ey * ey)));
+    return Math.hypot(p.x - (fx + ex * k), p.y - (fy + ey * k)) <= 16;
   }
 
   override debugTargets(): Record<string, Vec2> {
@@ -232,7 +250,7 @@ class CakeLevel extends Level {
       dog: { x: DOG.x - 10, y: DOG.y - 40 },
       roommate: { x: MATE.x, y: 210 },
       plate: { ...PLATE },
-      hand: { x: 236, y: bottom - HAND_UP / 2 - 10 },
+      hand: { x: HAND_X, y: bottom - FIST_UP - 8 },
     };
   }
 

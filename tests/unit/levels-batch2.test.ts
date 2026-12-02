@@ -403,3 +403,26 @@ describe('评审回归', () => {
     expect(tag.x < 200 || tag.y > 120).toBe(true);
   });
 });
+
+describe('评审回归：15 奶茶 停顿 × 事件间隔 × 速度', () => {
+  for (const pause of [0, 40, 120, 300]) {
+    for (const gap of [8, 16, 33, 50, 100]) {
+      for (const speed of [0.45, 0.8, 1.5]) {
+        it(`停顿 ${pause}ms、间隔 ${gap}ms、速度 ${speed} → ${speed >= 0.8 ? '插进去' : '弯了'}`, () => {
+          const h = play('milk-tea');
+          const a = h.t('straw');
+          h.level.pointerDown(a);
+          h.tick(pause);
+          let y = a.y;
+          for (let i = 0; i < 40 && !h.s().inside && !h.s().bent; i++) {
+            h.tick(gap);
+            y += speed * gap;
+            h.level.pointerMove({ x: a.x, y });
+          }
+          h.level.pointerUp({ x: a.x, y });
+          expect(h.s().inside).toBe(speed >= 0.8);
+        });
+      }
+    }
+  }
+});

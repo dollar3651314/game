@@ -118,7 +118,9 @@ class BlindDateLevel extends Level {
     const i = this.holding;
     this.holding = -1;
     const ph = this.phones[i];
-    if (pointInRect(ph, BOX, 24)) {
+    const home = PEOPLE[i].phone;
+    // 手机中心要真正落在盒子里，并且确实被挪过去（不是原地碰一下）
+    if (pointInRect(ph, BOX, 4) && Math.hypot(ph.x - home.x, ph.y - home.y) >= 15) {
       ph.stored = true;
       if (this.phones.every((q) => q.stored)) {
         this.chatting = true;
@@ -126,7 +128,6 @@ class BlindDateLevel extends Level {
       } else this.toast('收好一部，还有一部');
       return;
     }
-    const home = PEOPLE[i].phone;
     this.tweens.to(ph, { x: home.x, y: home.y }, 250);
   }
 

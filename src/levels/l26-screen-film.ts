@@ -36,6 +36,7 @@ class ScreenFilmLevel extends Level {
   private dustToast = false;
   private scrapes = 0;
   private done = false;
+  private liftToast = false;
 
   private get left(): number {
     return this.bubbles.reduce((n, b) => n + (b ? 1 : 0), 0);
@@ -120,6 +121,7 @@ class ScreenFilmLevel extends Level {
     if (this.done) return;
     this.down.x = p.x;
     this.down.y = p.y;
+    this.liftToast = false;
     if (pointInRect(p, rect(this.card.x - 54, this.card.y - 20, 108, 40))) this.hold = 'card';
     else if (pointInCircle(p, this.tape.x, this.tape.y, 30)) this.hold = 'tape';
     else if (!this.lifted && pointInCircle(p, CORNER.x, CORNER.y, 30)) this.hold = 'corner';
@@ -183,7 +185,9 @@ class ScreenFilmLevel extends Level {
   private scrape(): void {
     if (!pointInRect(this.card, PHONE, 20)) return;
     if (this.lifted) {
-      this.toast('先把膜放下来');
+      // 每次拖动只提示一次
+      if (!this.liftToast) this.toast('先把膜放下来');
+      this.liftToast = true;
       return;
     }
     this.bubbles.forEach((on, i) => {

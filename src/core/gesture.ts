@@ -13,6 +13,8 @@ const SAMPLES = 8;
 const STILL = 0.5;
 /** 从静止开始移动时，假定手指最多在第一个移动采样之前一帧才开始动 */
 const FRAME_MS = 16;
+/** 按下后第一个移动采样无法确定起动时刻时，假定的起动时长上限 */
+const FIRST_CAP_MS = 100;
 
 /**
  * 记录最近几次指针位置，估算滑动速度（设计单位 / 毫秒）。
@@ -34,6 +36,11 @@ export class SwipeTracker {
   /** 最近一次估算的速度分量 */
   vx = 0;
   vy = 0;
+  /**
+   * 本次速度是否不可靠：按下后的第一个移动采样，又没有其他采样可推断事件间隔。
+   * 需要据此判定快慢的关卡可以等下一个采样（或抬起）再判断。
+   */
+  uncertain = false;
 
   /** @param windowMs 只用最近这么长时间内的采样估算速度 */
   constructor(private readonly windowMs = 90) {}
@@ -45,6 +52,7 @@ export class SwipeTracker {
     this.travel = 0;
     this.vx = 0;
     this.vy = 0;
+    this.uncertain = false;
     this.startX = p.x;
     this.startY = p.y;
     this.push(p, t);
@@ -105,13 +113,25 @@ export class SwipeTracker {
       oldest = i;
     }
     let t0 = this.ts[oldest];
+    this.uncertain = false;
     if (!this.moving[oldest]) {
-      // 手指从静止开始动：假定起动发生在第一个移动采样之前「一个事件间隔」内。
-      // 事件间隔取静止采样与它前一个采样的实际间隔（至少一帧）；按下点没有前一个采样，按一帧算。
+      // 手指从静止采样 S 开始动，第一个移动采样是 M1。起动时刻在 (S, M1] 之间，按「一个事件间隔」估：
+      // 1) M1 之后已有采样：用 M1 到下一个采样的实际间隔（最准）；
+      // 2) 否则 S 前面还有采样：用 S 与前一个采样的间隔（至少一帧）；
+      // 3) 否则（S 是按下点、M1 是最新采样）：无法区分「停顿后快划」和「事件稀疏的慢拖」，
+      //    用按下以来的时长并限制在 [一帧, FIRST_CAP_MS]，同时标记 uncertain，调用方可等下一个采样再判断。
+      const m1 = (oldest + 1) % SAMPLES;
       const back = (newest - oldest + SAMPLES) % SAMPLES;
-      const prev = (oldest + SAMPLES - 1) % SAMPLES;
-      const interval = back + 1 < this.n ? this.ts[oldest] - this.ts[prev] : 0;
-      t0 = Math.max(t0, this.ts[(oldest + 1) % SAMPLES] - Math.max(FRAME_MS, interval));
+      let interval: number;
+      if (m1 !== newest) {
+        interval = this.ts[(m1 + 1) % SAMPLES] - this.ts[m1];
+      } else if (back + 1 < this.n) {
+        interval = Math.max(FRAME_MS, this.ts[oldest] - this.ts[(oldest + SAMPLES - 1) % SAMPLES]);
+      } else {
+        interval = Math.min(FIRST_CAP_MS, Math.max(FRAME_MS, this.ts[m1] - this.ts[oldest]));
+        this.uncertain = true;
+      }
+      t0 = Math.max(t0, this.ts[m1] - interval);
     }
     // 同一毫秒内的事件按 1 毫秒算，避免除零（这本身就意味着非常快）
     const dt = Math.max(1, tNew - t0);

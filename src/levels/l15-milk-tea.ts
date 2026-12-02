@@ -16,6 +16,8 @@ class MilkTeaLevel extends Level {
   private straw = { tip: TIP_HOME, bend: 0 };
   private swipe = new SwipeTracker();
   private grabbed = false;
+  /** 已抵住封口膜、等下一个事件确认速度 */
+  private pending = false;
   private grabTip = 0;
   private bends = 0;
   private inside = false;
@@ -104,15 +106,27 @@ class MilkTeaLevel extends Level {
   override pointerMove(p: Vec2): void {
     if (!this.grabbed) return;
     this.swipe.move(p, this.now());
+    if (this.pending) return this.judge();
     const want = this.grabTip + Math.max(0, this.swipe.dy);
     if (want < LID_Y) {
       this.straw.tip = clamp(want, TIP_HOME - 30, LID_Y);
       return;
     }
-    // 碰到封口膜的一瞬间看速度
+    // 碰到封口膜：看速度。若这是按下后的第一个移动事件、速度还不可靠，先抵住膜，等下一个事件再判断
+    this.straw.tip = LID_Y;
+    if (this.swipe.uncertain) {
+      this.pending = true;
+      return;
+    }
+    this.judge();
+  }
+
+  private judge(): void {
     this.grabbed = false;
+    this.pending = false;
+    const fast = this.swipe.vy >= FAST_SPEED;
     this.swipe.cancel();
-    if (this.swipe.vy >= FAST_SPEED) {
+    if (fast) {
       this.inside = true;
       this.host.vibrate();
       this.tweens.to(this.straw, { tip: LID_Y + 130 }, 120);
@@ -142,6 +156,7 @@ class MilkTeaLevel extends Level {
   override pointerCancel(): void {
     if (!this.grabbed) return;
     this.grabbed = false;
+    this.pending = false;
     this.swipe.cancel();
     this.tweens.to(this.straw, { tip: TIP_HOME }, 200);
   }
