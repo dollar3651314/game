@@ -397,3 +397,130 @@ export function drawBigButton(g: G, x: number, y: number, r: number, label: stri
   paint(g, C.pink, C.ink, 5);
   text(g, label, x + dx, y + sink, { size: 40, color: C.white, outline: { color: C.ink, width: 6 } });
 }
+
+/** 狮子（头像式），(x, y) 为头中心 */
+export function drawLion(g: G, x: number, y: number, s = 1): void {
+  g.save();
+  g.translate(x, y);
+  g.scale(s, s);
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    circlePath(g, Math.cos(a) * 30, Math.sin(a) * 30, 14);
+    paint(g, '#d9822b', C.ink, 3);
+  }
+  circlePath(g, 0, 0, 30);
+  paint(g, '#f6c344');
+  for (const ex of [-18, 18]) {
+    circlePath(g, ex, -24, 7);
+    paint(g, '#f6c344', C.ink, 3);
+  }
+  circlePath(g, -10, -4, 3);
+  paint(g, C.ink, null);
+  circlePath(g, 10, -4, 3);
+  paint(g, C.ink, null);
+  ellipsePath(g, 0, 10, 12, 9);
+  paint(g, '#fbe2a0', C.ink, 2.5);
+  polyPath(g, [
+    [-4, 5],
+    [4, 5],
+    [0, 10],
+  ]);
+  paint(g, C.ink, null);
+  g.restore();
+}
+
+/** 斑马，(x, y) 为脚底中心 */
+export function drawZebra(g: G, x: number, y: number, s = 1): void {
+  g.save();
+  g.translate(x, y);
+  g.scale(s, s);
+  for (const lx of [-30, -16, 12, 26]) {
+    roundRectPath(g, lx, -50, 9, 50, 4);
+    paint(g, C.white, C.ink, 3);
+  }
+  ellipsePath(g, 0, -62, 40, 22);
+  paint(g, C.white);
+  g.save();
+  ellipsePath(g, 0, -62, 40, 22);
+  g.clip();
+  g.fillStyle = C.ink;
+  for (let i = -3; i <= 3; i++) g.fillRect(i * 12 - 3, -86, 6, 48);
+  g.restore();
+  // 脖子 + 头
+  g.beginPath();
+  g.moveTo(-30, -70);
+  g.lineTo(-46, -104);
+  paint(g, null, C.ink, 18);
+  paint(g, null, C.white, 11);
+  ellipsePath(g, -54, -108, 18, 11);
+  paint(g, C.white);
+  ellipsePath(g, -66, -106, 7, 7);
+  paint(g, '#59606b', null);
+  circlePath(g, -50, -112, 2.6);
+  paint(g, C.ink, null);
+  g.restore();
+}
+
+/** 猴子，(x, y) 为脚底中心（坐姿） */
+export function drawMonkey(g: G, x: number, y: number, s = 1): void {
+  const fur = '#9a6235';
+  g.save();
+  g.translate(x, y);
+  g.scale(s, s);
+  g.beginPath();
+  g.moveTo(18, -14);
+  g.quadraticCurveTo(48, -10, 40, -44);
+  paint(g, null, C.ink, 9);
+  paint(g, null, fur, 4);
+  ellipsePath(g, 0, -26, 22, 26);
+  paint(g, fur);
+  for (const ex of [-26, 26]) {
+    circlePath(g, ex, -68, 10);
+    paint(g, '#f3d2a8', C.ink, 3);
+  }
+  circlePath(g, 0, -66, 24);
+  paint(g, fur);
+  ellipsePath(g, 0, -60, 16, 14);
+  paint(g, '#f3d2a8', null);
+  circlePath(g, -7, -68, 2.8);
+  paint(g, C.ink, null);
+  circlePath(g, 7, -68, 2.8);
+  paint(g, C.ink, null);
+  g.beginPath();
+  g.moveTo(-6, -55);
+  g.quadraticCurveTo(0, -50, 6, -55);
+  paint(g, null, C.ink, 2.5);
+  g.restore();
+}
+
+/** 对话气泡：尾巴指向 (tx, ty)，气泡中心在 (x, y) */
+export function drawBubble(g: G, x: number, y: number, w: number, h: number, tx: number, ty: number): void {
+  roundRectPath(g, x - w / 2, y - h / 2, w, h, 12);
+  paint(g, C.white, C.ink, 3);
+  const bx = Math.max(x - w / 2 + 14, Math.min(x + w / 2 - 14, tx));
+  const by = ty > y ? y + h / 2 : y - h / 2;
+  g.beginPath();
+  g.moveTo(bx - 7, by);
+  g.lineTo(tx, ty);
+  g.lineTo(bx + 7, by);
+  paint(g, C.white, null);
+  g.beginPath();
+  g.moveTo(bx - 7, by);
+  g.lineTo(tx, ty);
+  g.lineTo(bx + 7, by);
+  paint(g, null, C.ink, 3);
+}
+
+/** 爱心，(x, y) 为中心 */
+export function drawHeart(g: G, x: number, y: number, s = 1): void {
+  g.save();
+  g.translate(x, y);
+  g.scale(s, s);
+  g.beginPath();
+  g.moveTo(0, 8);
+  g.bezierCurveTo(-16, -2, -10, -16, 0, -8);
+  g.bezierCurveTo(10, -16, 16, -2, 0, 8);
+  g.closePath();
+  paint(g, C.pink, C.ink, 2.5);
+  g.restore();
+}

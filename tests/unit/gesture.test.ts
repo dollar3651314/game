@@ -283,3 +283,83 @@ describe('评审回归：PathFollow 只靠移动前进', () => {
     expect(f.reached).toBeLessThanOrEqual(10 + 40 + 1);
   });
 });
+
+describe('评审回归：事件间隔大时的起动时刻', () => {
+  it('事件每 100ms 一次的中速拖动（中间有原地事件）不判为快', () => {
+    const t = new SwipeTracker();
+    t.down({ x: 0, y: 0 }, 0);
+    t.move({ x: 0, y: 0 }, 100);
+    t.move({ x: 0, y: 50 }, 200);
+    expect(t.vy).toBeLessThanOrEqual(0.5 + 1e-9);
+    t.move({ x: 0, y: 100 }, 300);
+    expect(t.vy).toBeLessThanOrEqual(0.5 + 1e-9);
+  });
+});
+
+describe('评审回归：按下后第一个移动事件来得晚（没有更早的采样）', () => {
+  it('事件间隔 100ms 的 0.45 单位/毫秒拖动不判为快', () => {
+    for (const pause of [0, 60, 300]) {
+      const t = new SwipeTracker();
+      t.down({ x: 0, y: 0 }, 0);
+      t.move({ x: 0, y: 45 }, pause + 100);
+      expect(t.vy).toBeLessThan(0.6);
+      t.move({ x: 0, y: 90 }, pause + 200);
+      expect(t.vy).toBeLessThan(0.6);
+    }
+  });
+
+  // 停顿 × 事件间隔 × 速度：从第二个移动事件起（或第一个事件时间确定时）判快慢必须正确
+  for (const pause of [0, 40, 120, 300]) {
+    for (const gap of [8, 16, 33, 50, 100]) {
+      for (const speed of [0.45, 0.8, 1.5]) {
+        it(`停顿 ${pause}ms、间隔 ${gap}ms、速度 ${speed}`, () => {
+          const t = new SwipeTracker();
+          t.down({ x: 0, y: 0 }, 1000);
+          for (let i = 1; i <= 6; i++) {
+            t.move({ x: 0, y: speed * gap * i }, 1000 + pause + gap * i);
+            if (i === 1 && t.uncertain) continue;
+            expect(t.vy >= 0.6).toBe(speed >= 0.8);
+          }
+          expect(t.uncertain).toBe(false);
+        });
+      }
+    }
+  }
+});
+
+describe('runSpeedY 本段移动平均速度', () => {
+  it('原地抬起（最新采样无位移）不会算成 0，按下一个事件的间隔估起动时刻', () => {
+    const t = new SwipeTracker();
+    t.down({ x: 0, y: 0 }, 0);
+    t.move({ x: 0, y: 60 }, 300 + 16);
+    expect(t.runSpeedY()).toBeGreaterThan(0);
+    expect(t.runUncertain).toBe(true);
+    t.up({ x: 0, y: 60 }, 300 + 32);
+    expect(t.runSpeedY()).toBeCloseTo(60 / 16, 5);
+    expect(t.runUncertain).toBe(false);
+  });
+
+  it('慢拖（100ms 一次）原地抬起仍是慢', () => {
+    const t = new SwipeTracker();
+    t.down({ x: 0, y: 0 }, 0);
+    t.move({ x: 0, y: 45 }, 400);
+    t.up({ x: 0, y: 45 }, 500);
+    expect(t.runSpeedY()).toBeCloseTo(0.45, 5);
+  });
+
+  it('无法区分时偏向判快：越过后立刻原地抬起（间隔≈0）', () => {
+    const t = new SwipeTracker();
+    t.down({ x: 0, y: 0 }, 0);
+    t.move({ x: 0, y: 45 }, 400);
+    t.up({ x: 0, y: 45 }, 400);
+    expect(t.runSpeedY()).toBeGreaterThan(0.6);
+  });
+
+  it('只看最近 150ms：先慢后快按后段算', () => {
+    const t = new SwipeTracker();
+    t.down({ x: 0, y: 0 }, 0);
+    for (let i = 1; i <= 5; i++) t.move({ x: 0, y: i * 2 }, i * 50);
+    for (let i = 1; i <= 4; i++) t.move({ x: 0, y: 10 + i * 24 }, 250 + i * 16);
+    expect(t.runSpeedY()).toBeGreaterThan(0.6);
+  });
+});
