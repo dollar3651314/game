@@ -4,7 +4,7 @@ import { AdPolicy, DEFAULT_AD_POLICY } from '../../src/game/adPolicy';
 import { AD_TIMEOUT_MS, AdService } from '../../src/game/ads';
 import { PROGRESS_KEY, Progress } from '../../src/game/progress';
 import type { RewardedResult } from '../../src/platform/types';
-import { HEALTH_ADVICE } from '../../src/config';
+import { CONFIG, HEALTH_ADVICE } from '../../src/config';
 
 const IDS = ['a', 'b', 'c'];
 
@@ -246,5 +246,12 @@ describe('Progress v2（按关卡 id 存档）', () => {
     expect(p.unlocked).toBe(2);
     expect(p.current).toBe(2);
     expect(p.clearedCount).toBe(1);
+  });
+});
+
+describe('游戏名称', () => {
+  it('开始页标题与分享文案使用正式名称「别按常理来」（须与软著名、抖音小游戏名一致）', () => {
+    expect(CONFIG.title).toBe('别按常理来');
+    expect(CONFIG.share.title.startsWith('别按常理来')).toBe(true);
   });
 });

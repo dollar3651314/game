@@ -2,7 +2,7 @@
   "name": "zheguan-youkeng",
   "version": "0.1.0",
   "private": true,
-  "description": "这关有坑：抖音反套路脑洞解谜小游戏",
+  "description": "别按常理来：抖音反套路脑洞解谜小游戏",
   "type": "module",
   "scripts": {
     "build": "node tools/build.mjs douyin",

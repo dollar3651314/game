@@ -1,6 +1,6 @@
 # AGENTS.md —— 给 AI agent / 协作者的约定
 
-项目：抖音小游戏「这关有坑」。TypeScript + Canvas 2D，esbuild 打包。详细说明见 README.md。
+项目：抖音小游戏「别按常理来」。TypeScript + Canvas 2D，esbuild 打包。详细说明见 README.md。
 
 ## 必须遵守
 

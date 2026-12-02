@@ -1,7 +1,7 @@
 // 构建脚本：node tools/build.mjs <douyin|web>... [--serve]
 //   douyin → dist/douyin/{game.js,game.json,project.config.json}
 //   web    → dist/web/{game.js,index.html}
-// 环境变量 DOUYIN_APPID 可在构建时替换 project.config.json 里的占位 appid。
+// 环境变量 DOUYIN_APPID 可在构建时覆盖 project.config.json 里的 appid（例如临时用其他 AppID 构建）。
 import * as esbuild from 'esbuild';
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
