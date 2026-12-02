@@ -426,3 +426,30 @@ describe('评审回归：15 奶茶 停顿 × 事件间隔 × 速度', () => {
     }
   }
 });
+
+describe('评审回归：15 奶茶 划过封口后原地抬起', () => {
+  // 停顿 × 速度 × 事件间隔；越过封口膜后手指不再移动，过一个事件间隔原地抬起
+  for (const pause of [0, 30, 60, 89, 120, 300]) {
+    for (const speed of [0.3, 0.45, 1.5, 4, 10]) {
+      for (const gap of [8, 16, 33, 100]) {
+        it(`停顿 ${pause}ms、速度 ${speed}、间隔 ${gap}ms → ${speed >= 1.5 ? '插进去' : '弯了'}`, () => {
+          const h = play('milk-tea');
+          const a = h.t('straw');
+          h.level.pointerDown(a);
+          h.tick(pause);
+          let y = a.y;
+          // 移动直到吸管头越过封口膜（再动就会被判定）
+          for (let i = 0; i < 60 && y - a.y < 40; i++) {
+            h.tick(gap);
+            y += speed * gap;
+            h.level.pointerMove({ x: a.x, y });
+          }
+          h.tick(gap);
+          h.level.pointerUp({ x: a.x, y });
+          expect(h.s().inside).toBe(speed >= 1.5);
+          expect(h.s().bends).toBe(speed >= 1.5 ? 0 : 1);
+        });
+      }
+    }
+  }
+});

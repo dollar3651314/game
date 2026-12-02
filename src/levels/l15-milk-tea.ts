@@ -112,9 +112,12 @@ class MilkTeaLevel extends Level {
       this.straw.tip = clamp(want, TIP_HOME - 30, LID_Y);
       return;
     }
-    // 碰到封口膜：看速度。若这是按下后的第一个移动事件、速度还不可靠，先抵住膜，等下一个事件再判断
+    // 碰到封口膜：看这一下划得快不快（本段移动的平均速度）。
+    // 若只有按下后的第一个移动事件、起动时刻不确定，先抵住膜，等下一个事件（继续移动或原地抬起）再判断：
+    // 下一个事件的时间间隔就是事件节奏，用它估起动时刻。
     this.straw.tip = LID_Y;
-    if (this.swipe.uncertain) {
+    this.swipe.runSpeedY();
+    if (this.swipe.runUncertain) {
       this.pending = true;
       return;
     }
@@ -124,7 +127,7 @@ class MilkTeaLevel extends Level {
   private judge(): void {
     this.grabbed = false;
     this.pending = false;
-    const fast = this.swipe.vy >= FAST_SPEED;
+    const fast = this.swipe.runSpeedY() >= FAST_SPEED;
     this.swipe.cancel();
     if (fast) {
       this.inside = true;
