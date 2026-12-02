@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: 类型检查 + 约定检查
+        run: npm run lint
+      - name: 单元测试
+        run: npm run test:unit
+      - name: 安装 Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: e2e 测试（web 版通关 8 关）
+        run: npm run test:e2e
+      - name: 构建抖音包
+        run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: douyin-build
+          path: dist/douyin
+          retention-days: 14

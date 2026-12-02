@@ -1,0 +1,23 @@
+import type { G } from '../core/draw';
+import type { Rect, Vec2 } from '../core/geom';
+import type { Viewport } from '../platform/types';
+
+export interface Scene {
+  /** 屏幕尺寸变化或进入场景时调用 */
+  layout(vp: Viewport): void;
+  update(dtMs: number): void;
+  draw(g: G): void;
+  pointerDown(p: Vec2): void;
+  pointerMove(p: Vec2): void;
+  pointerUp(p: Vec2): void;
+  /** 测试用：可点击元素的屏幕坐标（逻辑像素） */
+  debugPoints?(): Record<string, Vec2>;
+  debugState?(): Record<string, unknown>;
+}
+
+/** 竖屏内容列：最宽 430，左右至少 16 的边距 */
+export function column(vp: Viewport): Rect {
+  const w = Math.min(vp.width - 32, 430);
+  const top = vp.safeTop + 10;
+  return { x: (vp.width - w) / 2, y: top, w, h: vp.height - vp.safeBottom - 10 - top };
+}
