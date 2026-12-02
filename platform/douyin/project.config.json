@@ -1,0 +1,10 @@
+{
+  "appid": "YOUR_DOUYIN_APPID",
+  "projectname": "zheguan-youkeng",
+  "compileType": "game",
+  "setting": {
+    "es6": true,
+    "urlCheck": true,
+    "minified": false
+  }
+}

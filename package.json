@@ -1,0 +1,25 @@
+{
+  "name": "zheguan-youkeng",
+  "version": "0.1.0",
+  "private": true,
+  "description": "这关有坑：抖音反套路脑洞解谜小游戏",
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build.mjs douyin",
+    "build:web": "node tools/build.mjs web",
+    "build:all": "node tools/build.mjs douyin web",
+    "dev": "node tools/build.mjs web --serve",
+    "typecheck": "tsc --noEmit",
+    "lint": "tsc --noEmit && node tools/lint.mjs",
+    "test": "npm run test:unit && npm run test:e2e",
+    "test:unit": "vitest run",
+    "test:e2e": "npm run build:web && playwright test --trace off"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@types/node": "22.20.7",
+    "esbuild": "0.25.12",
+    "typescript": "5.9.3",
+    "vitest": "3.2.7"
+  }
+}
