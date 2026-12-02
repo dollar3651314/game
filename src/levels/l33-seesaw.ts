@@ -11,7 +11,7 @@ const KID_W = 1;
 const KID_D = 150;
 const ADULT_D0 = 150;
 /** 力矩差在这个范围内松手就吸附到平衡 */
-const SNAP = 24;
+const SNAP = 45;
 const TOYS = [
   { label: '球', w: 0.25, home: { x: 300, y: 376 }, color: C.pink },
   { label: '熊', w: 0.35, home: { x: 352, y: 372 }, color: '#c98a4a' },
@@ -49,6 +49,7 @@ class SeesawLevel extends Level {
   private tilt = { a: 0 };
   private held: number | 'adult' | null = null;
   private balanced = false;
+  private grabD = 0;
 
   /** 小孩一侧的力矩（小孩 + 放上去的玩具） */
   private rightTorque(): number {
@@ -125,6 +126,8 @@ class SeesawLevel extends Level {
     const ad = this.onPlank(this.adultD, 40);
     if (pointInRect(p, rect(ad.x - 34, ad.y - 70, 68, 110))) {
       this.held = 'adult';
+      // 记住抓取偏移：点一下不会让人跳位
+      this.grabD = PIVOT.x - p.x - this.adultD;
       return;
     }
     for (let i = 0; i < TOYS.length; i++) {
@@ -138,7 +141,7 @@ class SeesawLevel extends Level {
   override pointerMove(p: Vec2): void {
     if (this.held === null) return;
     if (this.held === 'adult') {
-      this.adultD = clamp(PIVOT.x - p.x, 24, HALF);
+      this.adultD = clamp(PIVOT.x - p.x - this.grabD, 24, HALF);
       return;
     }
     this.toyPos[this.held].x = p.x;
@@ -182,7 +185,8 @@ class SeesawLevel extends Level {
     const t: Record<string, Vec2> = {
       adult: { x: ad.x, y: ad.y },
       // 让力矩平衡的位置（只看 x）
-      balance: { x: PIVOT.x - this.balanceD(), y: ad.y },
+      // 从大人当前抓取点出发、横向移动多少就到平衡点（向左移动 = 离支点更远）
+      balance: { x: ad.x + (this.adultD - this.balanceD()), y: ad.y },
       kidSide: { x: PIVOT.x + 110, y: 240 },
     };
     TOYS.forEach((_, i) => {

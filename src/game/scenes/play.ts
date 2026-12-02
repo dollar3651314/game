@@ -32,6 +32,7 @@ export class PlayScene implements Scene {
   private stage: Rect = rect(0, 0, 0, 0);
   private fit: Fit = fitContain(rect(0, 0, STAGE, STAGE), STAGE, STAGE);
   private questionLines: string[] = [];
+  private titleRect: Rect = rect(0, 0, 0, 0);
   private questionSize = 28;
   private readonly toast = new Toast();
   private readonly timers = new Timers();
@@ -88,6 +89,7 @@ export class PlayScene implements Scene {
       this.questionLines = this.game.wrap(this.def.question, c.w, 16);
     }
     const qH = this.questionLines.length * this.questionSize * 1.2;
+    this.titleRect = rect(c.x, qTop, c.w, qH);
     const footH = 50;
     const stageTop = qTop + qH + 12;
     this.stage = rect(c.x, stageTop, c.w, c.y + c.h - footH - 12 - stageTop);
@@ -105,7 +107,16 @@ export class PlayScene implements Scene {
 
   private host(): LevelHost {
     const fit = this.fit;
+    // 题目栏在设计坐标里的位置（给 titleInteractive 的关卡自己绘制、拖动题目用）
+    const t = this.titleRect;
+    const tl = toDesign(fit, { x: t.x, y: t.y });
     return {
+      title: {
+        rect: rect(tl.x, tl.y, t.w / fit.scale, t.h / fit.scale),
+        size: this.questionSize / fit.scale,
+        lineHeight: (this.questionSize * 1.2) / fit.scale,
+        lines: this.questionLines,
+      },
       bounds: fit.visible,
       unitPx: fit.scale,
       toast: (msg, ms) => this.toast.show(msg, ms),
@@ -204,15 +215,17 @@ export class PlayScene implements Scene {
       roundRectPath(g, dotsL, c.y + 18, Math.max(8, ((dotsR - dotsL) * (this.index + 1)) / n), 8, 4);
       paint(g, C.ink, null);
     }
-    // 题目
-    const qTop = c.y + 44 + 14;
-    this.questionLines.forEach((l, i) =>
-      text(g, l, c.x, qTop + (i + 0.5) * this.questionSize * 1.2, {
-        size: this.questionSize,
-        align: 'left',
-        weight: 900,
-      }),
-    );
+    // 题目（titleInteractive 的关卡自己画题目，见下方 drawOverlay）
+    if (!this.def.titleInteractive) {
+      const qTop = c.y + 44 + 14;
+      this.questionLines.forEach((l, i) =>
+        text(g, l, c.x, qTop + (i + 0.5) * this.questionSize * 1.2, {
+          size: this.questionSize,
+          align: 'left',
+          weight: 900,
+        }),
+      );
+    }
     // 舞台
     const s = this.stage;
     g.save();
@@ -230,6 +243,14 @@ export class PlayScene implements Scene {
     g.restore();
     roundRectPath(g, s.x, s.y, s.w, s.h, 26);
     paint(g, null, C.ink, 4);
+    if (this.def.titleInteractive) {
+      // 不裁剪的关卡浮层：题目栏 + 被拖出舞台的东西
+      g.save();
+      g.translate(this.fit.offsetX, this.fit.offsetY);
+      g.scale(this.fit.scale, this.fit.scale);
+      this.level.drawOverlay(g);
+      g.restore();
+    }
     // 底栏
     text(g, '卡住了？看个短视频拿提示', c.x, this.hint.rect.y + 23, {
       size: 13,
@@ -275,7 +296,9 @@ export class PlayScene implements Scene {
       return;
     }
     if (this.hud.pointerDown(p)) return;
-    if (this.failed || this.level.finished || !pointInRect(p, this.stage)) return;
+    if (this.failed || this.level.finished) return;
+    const inTitle = !!this.def.titleInteractive && pointInRect(p, this.titleRect, 6);
+    if (!inTitle && !pointInRect(p, this.stage)) return;
     this.levelHasPointer = true;
     this.level.pointerDown(toDesign(this.fit, p));
   }

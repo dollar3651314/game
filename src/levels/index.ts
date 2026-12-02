@@ -39,6 +39,16 @@ import { level37 } from './l37-barbell';
 import { level38 } from './l38-moon-photo';
 import { level39 } from './l39-light-bulb';
 import { level40 } from './l40-video-meeting';
+import { level41 } from './l41-kite';
+import { level42 } from './l42-laundry';
+import { level43 } from './l43-falling-phone';
+import { level44 } from './l44-bedtime';
+import { level45 } from './l45-bus';
+import { level46 } from './l46-sheep-pen';
+import { level47 } from './l47-tilted-room';
+import { level48 } from './l48-microwave';
+import { level49 } from './l49-parcel-locker';
+import { level50 } from './l50-dont-press-3';
 
 /**
  * 关卡顺序表（按 docs/关卡清单.md）。新增关卡：新建 lNN-xxx.ts，导出 LevelDef，加到这里。
@@ -85,4 +95,14 @@ export const LEVELS: readonly LevelDef[] = [
   level38,
   level39,
   level40,
+  level41,
+  level42,
+  level43,
+  level44,
+  level45,
+  level46,
+  level47,
+  level48,
+  level49,
+  level50,
 ];
