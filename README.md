@@ -74,7 +74,7 @@ src/
     level.ts             关卡基类 Level、LevelDef、LevelHost
     kit.ts               关卡共用小工具（背景、底部选项按钮、绵羊）
     sprites.ts           公共美术 kit：打工人/老板/猫/狗/大象/长颈鹿/狮子/斑马/猴子/冰箱/手机/大按钮/对话气泡/爱心
-    l01-*.ts … l30-*.ts  30 个关卡（文件编号 = 当前关卡位置）
+    l01-*.ts … l40-*.ts  40 个关卡（文件编号 = 当前关卡位置）
     index.ts             关卡顺序表（按 docs/关卡清单.md）
 platform/douyin/         game.json、project.config.json 模板
 tests/unit/              Vitest 单元测试（框架逻辑、手势/遮罩 + 每关无头通关）
@@ -84,7 +84,7 @@ tools/                   build.mjs（esbuild）、serve.mjs、lint.mjs
 
 ## 怎么加一关
 
-1. 新建 `src/levels/l31-xxx.ts`：
+1. 新建 `src/levels/l41-xxx.ts`：
 
 ```ts
 import { C, circlePath, paint, type G } from '../core/draw';
@@ -107,7 +107,7 @@ class MyLevel extends Level {
   }
 }
 
-export const level31: LevelDef = {
+export const level41: LevelDef = {
   id: 'my-level',               // 存档用，定了别改
   question: '题目尽量短',
   hint: '看完广告后显示的提示',
@@ -115,8 +115,8 @@ export const level31: LevelDef = {
 };
 ```
 
-2. 在 `src/levels/index.ts` 的 `LEVELS` 里加上 `level31`
-3. 在 `tests/unit/levels-batch3.test.ts`（或新建的单测文件，桩 host 见 `tests/unit/harness.ts`）和 `tests/e2e/play.spec.ts` 里补上这一关的通关步骤
+2. 在 `src/levels/index.ts` 的 `LEVELS` 里加上 `level41`
+3. 在 `tests/unit/levels-batch4.test.ts`（或新建的单测文件，桩 host 见 `tests/unit/harness.ts`）和 `tests/e2e/play.spec.ts` 里补上这一关的通关步骤
 4. `npm run dev` 试玩，`npm test` 全绿再提交
 
 关卡可用的能力：`this.toast()`、`this.win()`、`this.fail()`（提示后自动重开）、`this.timers.after()`、`this.tweens.to()`、`Drag`、`Button/ButtonGroup`、`this.host.random()`；

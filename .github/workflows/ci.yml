@@ -29,7 +29,7 @@ jobs:
         run: npm run test:unit
       - name: 安装 Playwright Chromium
         run: npx playwright install --with-deps chromium
-      - name: e2e 测试（web 版三种屏幕各通关 30 关）
+      - name: e2e 测试（web 版三种屏幕各通关 40 关）
         run: npm run test:e2e
       - name: 构建抖音包
         run: npm run build
